@@ -1,0 +1,11 @@
+zone "{{ nexo_domain }}" {
+    type master;
+    file "/etc/bind/zones/db.{{ nexo_domain }}";
+    allow-transfer { none; };
+};
+
+zone "10.10.in-addr.arpa" {
+    type master;
+    file "/etc/bind/zones/db.10.10";
+    allow-transfer { none; };
+};

@@ -1,0 +1,25 @@
+acl "nexo_trusted" {
+{% for net in bind_trusted_networks %}
+    {{ net }};
+{% endfor %}
+};
+
+options {
+    directory "/var/cache/bind";
+
+    listen-on { 127.0.0.1; {{ nexo_ips.xalapa }}; };
+    listen-on-v6 { none; };
+
+    recursion yes;
+    allow-query { nexo_trusted; };
+    allow-recursion { nexo_trusted; };
+    allow-transfer { none; };
+    forward only;
+    forwarders {
+{% for fwd in bind_forwarders %}
+        {{ fwd }};
+{% endfor %}
+    };
+
+    dnssec-validation no;
+};

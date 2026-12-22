@@ -1,0 +1,15 @@
+$TTL    604800
+@       IN      SOA     ns1.{{ nexo_domain }}. hostmaster.{{ nexo_domain }}. (
+                        {{ bind_zone_serial }} ; Serial
+                        604800                 ; Refresh
+                        86400                  ; Retry
+                        2419200                ; Expire
+                        604800 )               ; Negative Cache TTL
+
+@       IN      NS      ns1.{{ nexo_domain }}.
+
+{{ nexo_ips.xalapa.split('.')[3] }}.{{ nexo_ips.xalapa.split('.')[2] }}        IN  PTR  xal-id01.{{ nexo_domain }}.
+{{ nexo_ips.coatepec.split('.')[3] }}.{{ nexo_ips.coatepec.split('.')[2] }}    IN  PTR  mail.{{ nexo_domain }}.
+{{ nexo_ips.cordoba.split('.')[3] }}.{{ nexo_ips.cordoba.split('.')[2] }}      IN  PTR  cor-win01.{{ nexo_domain }}.
+{{ nexo_ips.huatusco.split('.')[3] }}.{{ nexo_ips.huatusco.split('.')[2] }}    IN  PTR  hua-mon01.{{ nexo_domain }}.
+{{ nexo_ips.azure_portal.split('.')[3] }}.{{ nexo_ips.azure_portal.split('.')[2] }}  IN  PTR  portal.{{ nexo_domain }}.
