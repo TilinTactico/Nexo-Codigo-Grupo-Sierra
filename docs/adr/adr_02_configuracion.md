@@ -37,7 +37,7 @@ Las restricciones críticas del proyecto exigen: **idempotencia estricta** (dos 
 Se adopta **Ansible** como única herramienta de gestión de configuración para todas las sedes (locales y en Azure), estructurada en roles modulares por servicio y operada bajo un **esquema híbrido de control**:
 
 * **En el host de demostración (`host-xal`, Debian 13):** Ansible + `pywinrm` corre de forma nativa directamente sobre el sistema operativo anfitrión (0 MB adicionales de virtualización).
-* **En las laptops Windows de los integrantes B y C:** el `Vagrantfile` define la VM mínima `ctl-ans01` (Debian 13 CLI, 512 MB RAM, `autostart: false`) con Ansible preinstalado, que se levanta únicamente bajo demanda (`vagrant up control <sede>`) para ejecutar exactamente los mismos playbooks sin requerir WSL2 ni Hyper-V.
+* **En las laptops Windows de los integrantes B y C:** el `Vagrantfile` define la VM mínima `ctl-ans01` (Debian 13 CLI, 512 MB RAM, `autostart: false`) con Ansible preinstalado, que se levanta únicamente bajo demanda (`vagrant up ctl-ans01 <sede>`) para ejecutar exactamente los mismos playbooks sin requerir WSL2 ni Hyper-V.
 
 Respuestas explícitas a los requisitos de diseño:
 
@@ -49,14 +49,14 @@ Respuestas explícitas a los requisitos de diseño:
   * Uso de **handlers** para reiniciar servicios únicamente cuando una plantilla o configuración cambia realmente.
   * Prohibición de comandos imperativos (`shell` / `command`) salvo casos excepcionales protegidos con `creates` o `changed_when`. La idempotencia se valida ejecutando el playbook dos veces seguidas y comprobando `changed=0` y `failed=0` en la segunda corrida.
 * **¿Cómo maneja secretos?**
-  * Todas las credenciales y llaves privadas (llave privada DKIM de Coatepec, contraseñas de OpenLDAP, Keycloak, PostgreSQL, Zabbix, WinRM, llaves de WireGuard y credenciales de Azure Blob Storage) se almacenan cifradas con **Ansible Vault (AES256)** en archivos `vault.yml`.
+  * Todas las credenciales y llaves privadas (llave privada DKIM de Coatepec, contraseñas de OpenLDAP, Keycloak, PostgreSQL, Zabbix, WinRM, llaves de WireGuard y credenciales de Azure Blob Storage) se almacenan cifradas con **Ansible Vault (AES256)** en archivos `ansible/group_vars/all/vault.yml`.
   * La contraseña maestra de Vault reside exclusivamente fuera del repositorio (por ejemplo, `~/.vault_pass` con permisos `0600`) y está bloqueada en `.gitignore`, garantizando cero secretos en texto plano en Git y su historial.
 
 ## 5. Consecuencias aceptadas
 
 * **Ventajas obtenidas:**
   * Ahorro real de memoria RAM al no necesitar un servidor maestro de configuración ni agentes residentes en las VMs.
-  * Un solo repositorio de roles e inventario compartido (`usuarios.yml` alimenta tanto a OpenLDAP en Xalapa como a Postfix/Dovecot en Coatepec; `group_vars/all.yml` comparte la llave pública DKIM hacia Bind9).
+  * Un solo repositorio de roles e inventario compartido (`ansible/group_vars/all/usuarios.yml` alimenta tanto a OpenLDAP en Xalapa como a Postfix/Dovecot en Coatepec; `ansible/group_vars/all/main.yml` comparte la llave pública DKIM hacia Bind9).
   * Recuperación rápida y determinista en el simulacro de desastre: basta ejecutar el playbook o etiqueta de la sede afectada desde el `Makefile` para restaurar configuraciones dañadas o contenedores destruidos.
 * **Compromisos y riesgos asumidos:**
   * La automatización de Windows Server 2025 por WinRM requiere validar tempranamente la *box* de Vagrant y las reglas de firewall/NTLM en la Fase 1.5 para evitar bloqueos en la Fase 2.
