@@ -1,0 +1,47 @@
+---
+nexo_ous:
+  - nombre: "xalapa" 
+    descripcion: "Sede corporativa Xalapa"
+  - nombre: "coatepec"
+    descripcion: "Sede Coatepec - Correo y Almacenamiento"
+  - nombre: "cordoba"
+    descripcion: "Sede Córdoba - Operacion Windows"
+  - nombre: "huatusco"
+    descripcion: "Sede Huatusco - Monitoreo"
+
+nexo_usuarios:
+  - uid: "rsolis"
+    nombre: "Renata"
+    apellido: "Solis"
+    mail: "rsolis@{{ nexo_domain }}"
+    ou: "xalapa"
+    area: "direccion"
+    rol: "admin"
+    buzon: true
+
+  - uid: "imendoza"
+    nombre: "Ivan"
+    apellido: "Mendoza"
+    mail: "imendoza@{{ nexo_domain }}"
+    ou: "coatepec"
+    area: "operaciones"
+    rol: "operador"
+    buzon: true
+  
+  - uid: "turibe"
+    nombre: "Tomas"
+    apellido: "Uribe"
+    mail: "turibe@{{ nexo_domain }}"
+    ou: "cordoba"
+    area: "campo"
+    rol: "operador"
+    buzon: true
+
+  - uid: "preyes"
+    nombre: "Paola"
+    apellido: "Reyes"
+    mail: "preyes@{{ nexo_domain }}"
+    ou: "huatusco"
+    area: "monitoreo"
+    rol: "admin"
+    buzon: true
