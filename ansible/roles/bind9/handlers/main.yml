@@ -1,0 +1,11 @@
+---
+- name: Validar y reiniciar named
+  ansible.builtin.command: /usr/bin/named-checkconf
+  changed_when: false
+  listen: Validar y reiniciar named
+
+- name: Reiniciar servicio named
+  ansible.builtin.systemd:
+    name: named
+    state: restarted
+  listen: Validar y reiniciar named

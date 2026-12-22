@@ -1,0 +1,10 @@
+---
+bind_forwarders:
+  - "1.1.1.1"
+  - "8.8.8.8"
+
+bind_trusted_networks:
+  - "127.0.0.1"
+  - "10.10.0.0/16"
+
+bind_zone_serial: 2026122201

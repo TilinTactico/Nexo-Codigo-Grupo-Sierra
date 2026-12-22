@@ -1,0 +1,69 @@
+---
+- name: Instalar paquetes de BIND9 y utilidades DNS
+  ansible.builtin.apt:
+    name:
+      - bind9
+      - bind9-utils
+      - bind9-dnsutils
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+  
+- name: Crear directorio de zonas personalizadas
+  ansible.builtin.file:
+    path: /etc/bind/zones
+    state: directory
+    owner: root
+    group: bind
+    mode: '0750'
+
+- name: Desplegar configuracion global de opciones (named.conf.options)
+  ansible.builtin.template:
+    src: named.conf.options.j2
+    dest: /etc/bind/named.conf.options
+    owner: root
+    group: bind
+    mode: '0640'
+  notify: Validar y reiniciar named
+
+- name: Desplegar declaracion de zonas locales (named.conf.local)
+  ansible.builtin.template:
+    src: named.conf.local.j2
+    dest: /etc/bind/named.conf.local
+    owner: root
+    group: bind
+    mode: '0640'
+  notify: Validar y reiniciar named
+
+- name: Desplegar y validar zona directa de {{ nexo_domain }}
+  ansible.builtin.template:
+    src: db.sierraverde.test.j2
+    dest: "/etc/bind/zones/db.{{ nexo_domain }}"
+    owner: root
+    group: bind
+    mode: '0640'
+    validate: "/usr/bin/named-checkzone {{ nexo_domain }} %s"
+  notify: Validar y reiniciar named
+
+- name: Desplegar y validar zona inversa 10.10.10.in-addr.arpa
+  ansible.builtin.template:
+    src: db.10.10.j2
+    dest: "/etc/bind/zones/db.10.10"
+    owner: root
+    group: bind
+    mode: '0640'
+    validate: "/usr/bin/named-checkzone 10.10.in-addr.arpa %s"
+  notify: Validar y reiniciar named
+
+- name: Forzar ejecucion de named solo en IPv4
+  ansible.builtin.lineinfile:
+    path: /etc/default/named
+    regexp: '^OPTIONS='
+    line: 'OPTIONS="-u bind -4"'
+  notify: Validar y reiniciar named
+
+- name: Habilitar e iniciar servicio named
+  ansible.builtin.systemd:
+    name: named
+    state: started
+    enabled: true

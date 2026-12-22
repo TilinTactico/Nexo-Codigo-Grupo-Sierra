@@ -1,0 +1,7 @@
+---
+- name: Aprovisionamiento Sede Xalapa
+  hosts: xalapa
+  become: true
+  roles:
+    - bind9
+    

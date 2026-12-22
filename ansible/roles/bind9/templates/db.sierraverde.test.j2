@@ -1,0 +1,34 @@
+$TTL    604800
+@       IN      SOA     ns1.{{ nexo_domain }}. hostmaster.{{ nexo_domain }}. (
+                        {{ bind_zone_serial }} ; Serial
+                        604800                 ; Refresh
+                        86400                  ; Retry
+                        2419200                ; Expire
+                        604800 )               ; Negative Cache TTL
+
+; Servidor de nombres
+@           IN      NS      ns1.{{ nexo_domain }}.
+ns1         IN      A       {{ nexo_ips.xalapa }}
+
+; Nodos de infraestructura
+xal-id01    IN      A       {{ nexo_ips.xalapa }}
+coa-srv01   IN      A       {{ nexo_ips.coatepec }}
+cor-win01   IN      A       {{ nexo_ips.cordoba }}
+hua-mon01   IN      A       {{ nexo_ips.huatusco }}
+
+; Alias de servicios por sede
+ldap        IN      A       {{ nexo_ips.xalapa }}
+sso         IN      A       {{ nexo_ips.xalapa }}
+mail        IN      A       {{ nexo_ips.coatepec }}
+webmail     IN      A       {{ nexo_ips.coatepec }}
+nas         IN      A       {{ nexo_ips.coatepec }}
+zabbix      IN      A       {{ nexo_ips.huatusco }}
+portal      IN      A       {{ nexo_ips.azure_portal }}
+
+; Correo (MX + SPF + DMARC + DKIM condicional)
+@           IN      MX 10   mail.{{ nexo_domain }}.
+@           IN      TXT     "{{ mail_spf_record }}"
+_dmarc      IN      TXT     "{{ mail_dmarc_record }}"
+{% if mail_dkim_public_key | default('') | length > 0 %}
+{{ mail_dkim_selector }}._domainkey IN TXT "v=DKIM1; k=rsa; p={{ mail_dkim_public_key }}"
+{% endif %}
