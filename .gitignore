@@ -1,0 +1,54 @@
+# --- Secretos y credenciales ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.priv
+*.crt
+*.p12
+*.pfx
+*vault_pass*
+.vault_pass
+secrets.yml
+**/secrets.yml
+!**/vault.yml
+
+# --- Vagrant / VirtualBox ---
+.vagrant/
+*.box
+*.vdi
+*.vmdk
+*.ovf
+*.ova
+ubuntu-*-cloudimg-console.log
+
+# --- OpenTofu / Terraform ---
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+
+# --- Ansible ---
+*.retry
+ansible.log
+.ansible/
+
+# --- Python / SO / Editores ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
