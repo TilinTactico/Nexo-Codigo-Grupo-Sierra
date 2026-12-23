@@ -1,0 +1,5 @@
+---
+- name: Reiniciar servicio slapd
+  ansible.builtin.systemd:
+    name: slapd
+    state: restarted

@@ -1,6 +1,6 @@
 ---
 nexo_ous:
-  - nombre: "xalapa" 
+  - nombre: "xalapa"
     descripcion: "Sede corporativa Xalapa"
   - nombre: "coatepec"
     descripcion: "Sede Coatepec - Correo y Almacenamiento"
@@ -27,7 +27,7 @@ nexo_usuarios:
     area: "operaciones"
     rol: "operador"
     buzon: true
-  
+
   - uid: "turibe"
     nombre: "Tomas"
     apellido: "Uribe"
