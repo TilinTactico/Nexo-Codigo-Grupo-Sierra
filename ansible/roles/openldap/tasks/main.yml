@@ -1,0 +1,138 @@
+---
+- name: Verificar si la base de datos de slapd ya existe
+  ansible.builtin.stat:
+    path: /var/lib/ldap/data.mdb
+  register: slapd_db
+
+- name: Instalar debconf-utils para preconfiguracion desatendida
+  ansible.builtin.apt:
+    name: debconf-utils
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Preconfigurar parametros de slapd en debconf
+  ansible.builtin.debconf:
+    name: slapd
+    question: "{{ item.question }}"
+    value: "{{ item.value }}"
+    vtype: "{{ item.vtype }}"
+  loop:
+    - { question: "slapd/no_configuration", value: "false", vtype: "boolean" }
+    - { question: "slapd/domain", value: "{{ nexo_domain }}", vtype: "string" }
+    - { question: "shared/organization", value: "{{ ldap_org_name }}", vtype: "string" }
+    - { question: "slapd/password1", value: "{{ vault_ldap_admin_password }}", vtype: "password" }
+    - { question: "slapd/password2", value: "{{ vault_ldap_admin_password }}", vtype: "password" }
+    - { question: "slapd/purge_database", value: "false", vtype: "boolean" }
+    - { question: "slapd/move_old_database", value: "true", vtype: "boolean" }
+  when: not slapd_db.stat.exists
+  no_log: true
+
+- name: Instalar OpenLDAP y librerias cliente Python
+  ansible.builtin.apt:
+    name:
+      - slapd
+      - ldap-utils
+      - python3-ldap
+    state: present
+
+- name: Restringir interfaces de escucha de slapd a loopback, Xalapa y ldapi
+  ansible.builtin.lineinfile:
+    path: /etc/default/slapd
+    regexp: '^SLAPD_SERVICES='
+    line: 'SLAPD_SERVICES="{{ ldap_services_uri }}"'
+  notify: Reiniciar servicio slapd
+
+- name: Habilitar e iniciar servicio slapd
+  ansible.builtin.systemd:
+    name: slapd
+    enabled: true
+    state: started
+
+- name: Aplicar reinicio pendiente de slapd antes de poblar el directorio
+  ansible.builtin.meta: flush_handlers
+
+- name: Crear unidades organizativas por sede
+  community.general.ldap_entry:
+    server_uri: "ldap://127.0.0.1/"
+    bind_dn: "{{ ldap_admin_user }}"
+    bind_pw: "{{ vault_ldap_admin_password }}"
+    dn: "ou={{ item.nombre }},{{ ldap_base_dn }}"
+    objectClass:
+      - organizationalUnit
+    attributes:
+      ou: "{{ item.nombre }}"
+      description: "{{ item.descripcion }}"
+  loop: "{{ nexo_ous }}"
+  loop_control:
+    label: "ou={{ item.nombre }}"
+
+- name: Crear cuenta de servicio readonly de minimo privilegio
+  community.general.ldap_entry:
+    server_uri: "ldap://127.0.0.1/"
+    bind_dn: "{{ ldap_admin_user }}"
+    bind_pw: "{{ vault_ldap_admin_password }}"
+    dn: "{{ ldap_readonly_user }}"
+    objectClass:
+      - organizationalRole
+      - simpleSecurityObject
+    attributes:
+      cn: "readonly"
+      description: "Cuenta de solo lectura para Keycloak y Postfix"
+      userPassword: "{INVALID}"
+
+- name: Asignar contrasena SSHA a la cuenta readonly
+  community.general.ldap_passwd:
+    server_uri: "ldap://127.0.0.1/"
+    bind_dn: "{{ ldap_admin_user }}"
+    bind_pw: "{{ vault_ldap_admin_password }}"
+    dn: "{{ ldap_readonly_user }}"
+    passwd: "{{ vault_ldap_readonly_password }}"
+  no_log: true
+
+- name: Crear usuarios corporativos desde usuarios.yml
+  community.general.ldap_entry:
+    server_uri: "ldap://127.0.0.1/"
+    bind_dn: "{{ ldap_admin_user }}"
+    bind_pw: "{{ vault_ldap_admin_password }}"
+    dn: "uid={{ item.uid }},ou={{ item.ou }},{{ ldap_base_dn }}"
+    objectClass:
+      - top
+      - person
+      - organizationalPerson
+      - inetOrgPerson
+    attributes:
+      uid: "{{ item.uid }}"
+      cn: "{{ item.nombre }} {{ item.apellido }}"
+      givenName: "{{ item.nombre }}"
+      sn: "{{ item.apellido }}"
+      mail: "{{ item.mail }}"
+      ou: "{{ item.ou }}"
+      departmentNumber: "{{ item.area }}"
+      title: "{{ item.rol }}"
+  loop: "{{ nexo_usuarios }}"
+  loop_control:
+    label: "{{ item.uid }} ({{ item.ou }})"
+
+- name: Asignar contrasenas SSHA a los usuarios corporativos
+  community.general.ldap_passwd:
+    server_uri: "ldap://127.0.0.1/"
+    bind_dn: "{{ ldap_admin_user }}"
+    bind_pw: "{{ vault_ldap_admin_password }}"
+    dn: "uid={{ item.uid }},ou={{ item.ou }},{{ ldap_base_dn }}"
+    passwd: "{{ vault_user_passwords[item.uid] }}"
+  loop: "{{ nexo_usuarios }}"
+  loop_control:
+    label: "{{ item.uid }}"
+  no_log: true
+
+- name: Endurecer ACLs de OpenLDAP (bloquear lectura anonima, permitir readonly)
+  community.general.ldap_attrs:
+    server_uri: "ldapi:///"
+    dn: "olcDatabase={1}mdb,cn=config"
+    state: exact
+    attributes:
+      olcAccess:
+        - '{0}to attrs=userPassword by self write by anonymous auth by * none'
+        - '{1}to attrs=shadowLastChange by self write by * read'
+        - '{2}to * by dn.base="{{ ldap_readonly_user }}" read by self read by * none'

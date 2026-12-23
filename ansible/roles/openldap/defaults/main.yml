@@ -1,0 +1,4 @@
+---
+ldap_org_name: "Grupo Sierra Verde Agroindustrial"
+ldap_readonly_user: "cn=readonly,{{ ldap_base_dn }}"
+ldap_services_uri: "ldap://127.0.0.1/ ldap://{{ nexo_ips.xalapa }}/ ldapi:///"
