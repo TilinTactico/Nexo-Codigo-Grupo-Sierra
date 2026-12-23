@@ -1,0 +1,11 @@
+---
+kc_base_dir: "/opt/keycloak"
+kc_hostname: "sso.{{ nexo_domain }}"
+kc_image: "quay.io/keycloak/keycloak:26.0"
+kc_pg_image: "postgres:16-alpine"
+kc_db_name: "keycloak"
+kc_db_user: "keycloak"
+kc_admin_user: "admin"
+kc_realm_name: "sierraverde"
+ldap_readonly_user: "cn=readonly,{{ ldap_base_dn }}"
+pki_dir: "/etc/ssl/sierraverde"

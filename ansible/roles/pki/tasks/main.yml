@@ -1,0 +1,80 @@
+---
+- name: Instalar OpenSSL y gestor de CAs
+  ansible.builtin.apt:
+    name:
+      - openssl
+      - ca-certificates
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Crear directorios de la PKI interna
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ pki_dir }}", mode: "0755" }
+    - { path: "{{ pki_dir }}/private", mode: "0700" }
+
+- name: Generar llave y certificado raiz de la CA interna
+  ansible.builtin.command: >
+    openssl req -x509 -newkey rsa:4096 -sha256 -days 1825 -nodes
+    -keyout {{ pki_dir }}/private/ca.key
+    -out {{ pki_dir }}/ca.crt
+    -subj "/C=MX/ST=Veracruz/L=Xalapa/O=Grupo Sierra Verde/CN={{ pki_ca_cn }}"
+    -addext "basicConstraints=critical,CA:TRUE"
+    -addext "keyUsage=critical,keyCertSign,cRLSign"
+  args:
+    creates: "{{ pki_dir }}/ca.crt"
+
+- name: Asegurar permisos de la llave privada de la CA
+  ansible.builtin.file:
+    path: "{{ pki_dir }}/private/ca.key"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Generar llave y CSR para {{ pki_cert_name }}
+  ansible.builtin.command: >
+    openssl req -newkey rsa:2048 -nodes
+    -keyout {{ pki_dir }}/private/{{ pki_cert_name }}.key
+    -out {{ pki_dir }}/{{ pki_cert_name }}.csr
+    -subj "/C=MX/ST=Veracruz/L=Xalapa/O=Grupo Sierra Verde/CN={{ pki_cert_name }}"
+    -addext "subjectAltName={{ pki_cert_san }}"
+  args:
+    creates: "{{ pki_dir }}/{{ pki_cert_name }}.csr"
+
+- name: Firmar certificado de {{ pki_cert_name }} con la CA interna
+  ansible.builtin.command: >
+    openssl x509 -req -sha256 -days 825
+    -in {{ pki_dir }}/{{ pki_cert_name }}.csr
+    -CA {{ pki_dir }}/ca.crt
+    -CAkey {{ pki_dir }}/private/ca.key
+    -CAcreateserial
+    -out {{ pki_dir }}/{{ pki_cert_name }}.crt
+    -copy_extensions copy
+  args:
+    creates: "{{ pki_dir }}/{{ pki_cert_name }}.crt"
+
+- name: Asegurar permisos de la llave privada del servidor
+  ansible.builtin.file:
+    path: "{{ pki_dir }}/private/{{ pki_cert_name }}.key"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Instalar CA interna en el almacen de confianza local
+  ansible.builtin.copy:
+    src: "{{ pki_dir }}/ca.crt"
+    dest: /usr/local/share/ca-certificates/sierraverde-ca.crt
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Actualizar almacen de CAs del sistema
+
+- name: Aplicar actualizacion pendiente del almacen de CAs
+  ansible.builtin.meta: flush_handlers
