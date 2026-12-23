@@ -1,0 +1,11 @@
+---
+- name: Validar configuracion de nginx
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  listen: Validar y recargar nginx
+
+- name: Recargar servicio nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: reloaded
+  listen: Validar y recargar nginx

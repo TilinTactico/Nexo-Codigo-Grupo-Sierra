@@ -1,0 +1,5 @@
+---
+pki_dir: "/etc/ssl/sierraverde"
+pki_ca_cn: "Sierra Verde Internal CA"
+pki_cert_name: "sso.{{ nexo_domain }}"
+pki_cert_san: "DNS:sso.{{ nexo_domain }},IP:{{ nexo_ips.xalapa }}"

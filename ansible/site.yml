@@ -7,3 +7,7 @@
       tags: [dns, bind9]
     - role: openldap
       tags: [ldap, openldap]
+    - role: pki
+      tags: [pki]
+    - role: keycloak
+      tags: [keycloak, sso]

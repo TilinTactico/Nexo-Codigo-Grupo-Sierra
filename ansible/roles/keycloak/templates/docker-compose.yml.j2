@@ -1,0 +1,53 @@
+services:
+  keycloak-db:
+    image: {{ kc_pg_image }}
+    container_name: nexo-keycloak-db
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: ${KC_DB_NAME}
+      POSTGRES_USER: ${KC_DB_USER}
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD}
+    volumes:
+      - kc_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${KC_DB_USER} -d ${KC_DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks:
+      - kc_net
+
+  keycloak:
+    image: {{ kc_image }}
+    container_name: nexo-keycloak
+    restart: unless-stopped
+    mem_limit: 1024m
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    command: start --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/${KC_DB_NAME}
+      KC_DB_USERNAME: ${KC_DB_USER}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
+      KC_HOSTNAME: https://{{ kc_hostname }}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      JAVA_OPTS_APPEND: "-Xms256m -Xmx512m"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./import:/opt/keycloak/data/import:ro
+    networks:
+      - kc_net
+
+volumes:
+  kc_pg_data:
+
+networks:
+  kc_net:
+    driver: bridge
