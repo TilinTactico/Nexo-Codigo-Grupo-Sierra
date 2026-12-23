@@ -61,7 +61,7 @@ Se contenedorizan **5 pilas de servicios** (superando el mínimo de 3 exigido po
 | Sede / Rol | Unidad | Servicios y herramientas acordadas | Despliegue |
 | :--- | :--- | :--- | :--- |
 | **Xalapa (A)** | U5 / Base | **Bind9:** DNS autoritativo `sierraverde.test` y registros MX/SPF/DKIM/DMARC. | Nativo (Debian 13) |
-| **Xalapa (A)** | U5 | **OpenLDAP:** OUs por sede y alta idempotente de usuarios vía `ansible/group_vars/all/usuarios.yml`. | Contenedor |
+| **Xalapa (A)** | U5 | **OpenLDAP:** OUs por sede y alta idempotente de usuarios vía `ansible/group_vars/all/usuarios.yml`. | Nativo (`systemd`) |
 | **Xalapa (A)** | U5 | **Keycloak + PostgreSQL:** SSO federado con OpenLDAP, límite JVM (`-Xms256m -Xmx512m`) y volumen persistente respaldado. | Contenedores |
 | **Coatepec (B)** | U3 | **Postfix + Dovecot + OpenDKIM** (nativos) + **Roundcube Webmail** (contenedor). | Híbrido (Motor nativo / Webmail contenedor) |
 | **Coatepec (B)** | U4 | **`mdadm` (RAID 1)** sobre 2 discos virtuales de 5 GB + **Samba (SMB)** y **NFS** + `cron` de respaldos hacia RAID y Azure Blob Storage. | Nativo (Debian 13) |

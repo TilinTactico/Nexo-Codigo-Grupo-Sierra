@@ -25,7 +25,7 @@ Además del despliegue inicial idempotente, el simulacro de desastre de la defen
 | :--- | :--- | :--- | :--- |
 | **Consumo de RAM (overhead)** | **Bajo** (comparte kernel Linux; demonio ligero) | **Muy bajo** (*daemonless*) | **Alto** (plano de control, `etcd`/SQLite y `kubelet` consumen ~500–800 MB por nodo) |
 | **Integración declarativa con Ansible** | **Alta** (colección madura `community.docker.docker_compose_v2`) | Media (módulos en evolución; mayor fricción con redes compuestas) | Media (requiere manifiestos extra, Helm y gestión de `kubeconfig`) |
-| **Soporte oficial de imágenes del stack** | **Alto** (Keycloak, OpenLDAP, Zabbix 7.0, Roundcube, Caddy y FastAPI proveen archivos Compose oficiales) | Alto (compatible con OCI, pero requiere ajustes en volúmenes y SELinux/permisos) | Alto (pero sobredimensionado para 1 nodo por sede) |
+| **Soporte oficial de imágenes del stack** | **Alto** (Keycloak, Zabbix 7.0, Roundcube, Caddy y FastAPI proveen archivos Compose oficiales) | Alto (compatible con OCI, pero requiere ajustes en volúmenes y SELinux/permisos) | Alto (pero sobredimensionado para 1 nodo por sede) |
 | **Tiempo de recuperación (RTO) en simulacro** | **Muy bajo** (segundos con `docker compose up -d` y volúmenes persistentes) | Bajo | Medio (reprogramación de pods y dependencia del plano de control) |
 | **Curva de aprendizaje para el equipo (A, B y C)** | **Baja** (estándar conocido por todo el equipo) | Media | Alta (complejidad innecesaria para esta escala) |
 
@@ -40,12 +40,12 @@ Se contenedorizan **5 pilas de servicios** (superando el mínimo de 3 exigido po
 | Servicio | Sede | Despliegue | Justificación técnica |
 | :--- | :--- | :--- | :--- |
 | **Keycloak + PostgreSQL** | Xalapa (A) | **Contenedor** | Aísla la JVM (limitada a `-Xms256m -Xmx512m`), permite importar el *Realm* `sierraverde` por código y garantiza recuperación en segundos ante destrucción del contenedor en el simulacro. |
-| **OpenLDAP** | Xalapa (A) | **Contenedor** | Ligero, reproducible con archivos LDIF idempotentes desde `usuarios.yml` y libre de residuos en el SO anfitrión al reconstruirse. |
 | **Roundcube Webmail** | Coatepec (B) | **Contenedor** | Aplicación web PHP sin estado crítico; contenedorizarla evita instalar Apache/PHP y extensiones en la VM de correo/almacenamiento. |
 | **Zabbix 7.0 (Server + Frontend + BD)** | Huatusco (C) | **Contenedor** | Pila multicapa (servidor, interfaz web Nginx/PHP y base de datos) mucho más limpia, rápida e idempotente de desplegar vía Compose que con paquetes nativos. |
 | **Portal (FastAPI + PostgreSQL + Caddy)** | Azure (C) | **Contenedor** | Garantiza paridad entre pruebas locales y Azure, facilita el HTTPS automático con Caddy + Let's Encrypt y minimiza el RTO en la nube. |
 | **Pruebas de carga (`k6`)** | Host Demo (A/C) | **Contenedor efímero** | Evita instalar dependencias locales y asegura métricas reproducibles en cualquier equipo del equipo. |
 | **Bind9 (DNS)** | Xalapa (A) | **Nativo** | Infraestructura de red base de la que dependen las propias VMs y contenedores; dejarlo nativo evita conflictos en el puerto 53 y facilita validar idempotencia de zonas. |
+| **OpenLDAP** | Xalapa (A) | **Nativo** | Infraestructura crítica desacoplada de Docker; ligero en `systemd`, aprovisionamiento idempotente desde `usuarios.yml` y ACLs seguras vía `ldapi:///`.|
 | **Postfix + Dovecot + OpenDKIM** | Coatepec (B) | **Nativo** | Configuración ya dominada en Debian 13, fácil de templatizar con Ansible y directa para demostrar corrección de deriva en archivos de configuración. |
 | **`mdadm` (RAID 1) + Samba + NFS** | Coatepec (B) | **Nativo** | Operan directamente sobre dispositivos de bloque virtuales (`/dev/sdb`, `/dev/sdc`), cuotas del sistema de archivos y permisos del SO; esencial para monitorear y reconstruir fallos de disco en el simulacro. |
 | **WireGuard y Zabbix Agents** | Varias sedes | **Nativo** | Requieren administrar interfaces y tablas de ruteo del kernel (`wg0`) y leer métricas reales del sistema operativo y del arreglo RAID. |
