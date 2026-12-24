@@ -1,3 +1,5 @@
+require "fileutils"
+
 Vagrant.configure("2") do |config|
     config.vm.synced_folder ".", "/vagrant", disabled: true
 
@@ -26,9 +28,9 @@ Vagrant.configure("2") do |config|
             owner: "vagrant",
             group: "vagrant",
             mount_options: ["dmode=775,fmode=600"]
-        
+
         ctl.vm.provision "shell", path: "../scripts/provision-ctl.sh"
-        
+
         ctl.vm.provider "virtualbox" do |vb|
             vb.name = "nexo-ctl-ans01"
             vb.gui = false
@@ -77,5 +79,45 @@ Vagrant.configure("2") do |config|
 	    vb.gui    = false
 	  end
 	end
-    
+
+    # ── Coatepec (B): Correo + RAID 1 / NAS + Respaldos ───────────────────
+    config.vm.define "coa-srv01" do |coa|
+        coa.vm.box = "bento/debian-13"
+        coa.vm.hostname = "coa-srv01"
+        coa.vm.network "private_network",
+            ip: "10.10.20.10",
+            netmask: "255.255.192.0"
+
+        coa.vm.provider "virtualbox" do |vb|
+            vb.name   = "nexo-coa-srv01"
+            vb.gui    = false
+            vb.memory = 2048
+            vb.cpus   = 2
+
+            disk_dir = File.expand_path(".vagrant/coa-srv01-disks", __dir__)
+            sata_ctl = "SATA Controller"
+
+            [1, 2].each do |i|
+                disk_path = File.join(disk_dir, "disk#{i}.vdi")
+                unless File.exist?(disk_path)
+                    FileUtils.mkdir_p(disk_dir)
+                    vb.customize [
+                        "createmedium", "disk",
+                        "--filename", disk_path,
+                        "--size", "5120",
+                        "--format", "VDI"
+                    ]
+                end
+                vb.customize [
+                    "storageattach", :id,
+                    "--storagectl", sata_ctl,
+                    "--port", i.to_s,
+                    "--device", "0",
+                    "--type", "hdd",
+                    "--medium", disk_path
+                ]
+            end
+        end
+    end
+
 end
