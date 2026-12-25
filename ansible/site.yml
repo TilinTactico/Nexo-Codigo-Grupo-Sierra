@@ -11,3 +11,10 @@
       tags: [pki]
     - role: keycloak
       tags: [keycloak, sso]
+
+- name: Aprovisionamiento Sede Coatepec
+  hosts: coatepec
+  become: true
+  roles:
+    - role: storage
+      tags: [storage, raid, nas, smb, nfs]

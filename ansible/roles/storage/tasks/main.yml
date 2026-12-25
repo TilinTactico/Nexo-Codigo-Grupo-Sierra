@@ -1,0 +1,224 @@
+---
+- name: Instalar paquetes de almacenamiento, RAID, cuotas, Samba y NFS
+  ansible.builtin.apt:
+    name:
+      - mdadm
+      - e2fsprogs
+      - quota
+      - nfs-kernel-server
+      - samba
+      - smbclient
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Crear arreglo RAID 1 con mdadm
+  ansible.builtin.command: >
+    mdadm --create {{ storage_raid_device }}
+    --level=1
+    --raid-devices={{ storage_raid_disks | length }}
+    {{ storage_raid_disks | join(' ') }}
+    --metadata=1.2
+    --run
+  args:
+    creates: "{{ storage_raid_device }}"
+
+- name: Consultar metadata actual del arreglo RAID 1
+  ansible.builtin.command: mdadm --detail --scan
+  register: mdadm_scan
+  changed_when: false
+
+- name: Registrar arreglo RAID 1 en /etc/mdadm/mdadm.conf
+  ansible.builtin.blockinfile:
+    path: /etc/mdadm/mdadm.conf
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - NEXO RAID1"
+    block: "{{ mdadm_scan.stdout }}"
+  when: mdadm_scan.stdout | length > 0
+  notify: Actualizar initramfs
+
+- name: Formatear arreglo RAID 1 en ext4
+  community.general.filesystem:
+    fstype: ext4
+    dev: "{{ storage_raid_device }}"
+
+- name: Crear punto de montaje del NAS
+  ansible.builtin.file:
+    path: "{{ storage_mount_point }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Montar RAID 1 de forma persistente con cuotas
+  ansible.posix.mount:
+    path: "{{ storage_mount_point }}"
+    src: "{{ storage_raid_device }}"
+    fstype: ext4
+    opts: defaults,usrquota,grpquota,nofail
+    state: mounted
+
+- name: Verificar si ext4 tiene feature quota nativa
+  ansible.builtin.command: "tune2fs -l {{ storage_raid_device }}"
+  register: ext4_features
+  changed_when: false
+
+- name: Comprobar existencia de archivo aquota.user
+  ansible.builtin.stat:
+    path: "{{ storage_mount_point }}/aquota.user"
+  register: aquota_user_stat
+
+- name: Inicializar archivos de cuota si ext4 no usa quota nativa
+  ansible.builtin.command: "quotacheck -ugm {{ storage_mount_point }}"
+  args:
+    creates: "{{ storage_mount_point }}/aquota.user"
+  when:
+    - "not (ext4_features.stdout is search('Filesystem features:.*\\bquota\\b'))"
+    - not aquota_user_stat.stat.exists
+
+- name: Verificar estado actual de cuotas de usuario y grupo
+  ansible.builtin.command: "quotaon -p -{{ item }} {{ storage_mount_point }}"
+  loop:
+    - u
+    - g
+  register: quota_status
+  changed_when: false
+  failed_when: false
+
+- name: Activar cuotas de usuario y grupo
+  ansible.builtin.command: "quotaon -{{ item.item }} {{ storage_mount_point }}"
+  loop: "{{ quota_status.results }}"
+  loop_control:
+    label: "-{{ item.item }}"
+  when: "'is on' not in item.stdout"
+
+- name: Crear grupo comun del NAS
+  ansible.builtin.group:
+    name: "{{ storage_common_group }}"
+    state: present
+
+- name: Crear grupos por area desde usuarios.yml
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ storage_areas }}"
+
+- name: Crear usuarios locales de servicio (sin acceso SSH)
+  ansible.builtin.user:
+    name: "{{ item.uid }}"
+    comment: "{{ item.nombre }} {{ item.apellido }}"
+    group: "{{ item.area }}"
+    groups:
+      - "{{ storage_common_group }}"
+    append: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  loop: "{{ nexo_usuarios }}"
+  loop_control:
+    label: "{{ item.uid }}"
+
+- name: Crear estructura de carpetas del NAS
+  ansible.builtin.file:
+    path: "{{ storage_mount_point }}/compartido"
+    state: directory
+    owner: root
+    group: "{{ storage_common_group }}"
+    mode: "2775"
+
+- name: Crear carpeta de respaldos (uso futuro U4)
+  ansible.builtin.file:
+    path: "{{ storage_mount_point }}/respaldos"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Crear directorio padre de areas
+  ansible.builtin.file:
+    path: "{{ storage_mount_point }}/areas"
+    state: directory
+    owner: root
+    group: "{{ storage_common_group }}"
+    mode: "0755"
+
+- name: Crear carpetas por area con permisos SGID
+  ansible.builtin.file:
+    path: "{{ storage_mount_point }}/areas/{{ item }}"
+    state: directory
+    owner: root
+    group: "{{ item }}"
+    mode: "2770"
+  loop: "{{ storage_areas }}"
+
+- name: Consultar cuotas actuales por grupo
+  ansible.builtin.command: "quota -g -w {{ item }}"
+  loop: "{{ storage_areas }}"
+  register: group_quota_check
+  changed_when: false
+  failed_when: false
+
+- name: Aplicar cuota de disco por area (idempotente)
+  ansible.builtin.command: >
+    setquota -g {{ item.item }}
+    {{ storage_area_quota_soft_kb }}
+    {{ storage_area_quota_hard_kb }}
+    0 0
+    {{ storage_mount_point }}
+  loop: "{{ group_quota_check.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: >-
+    (' ' ~ storage_area_quota_soft_kb ~ ' ' ~ storage_area_quota_hard_kb ~ ' ')
+    not in
+    (' ' ~ (item.stdout.split() | join(' ')) ~ ' ')
+
+- name: Configurar Samba (smb.conf) con validacion previa
+  ansible.builtin.template:
+    src: smb.conf.j2
+    dest: /etc/samba/smb.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: "testparm -s %s"
+  notify: Reiniciar Samba
+
+- name: Verificar usuarios registrados en Samba
+  ansible.builtin.command: "pdbedit -L -u {{ item.uid }}"
+  loop: "{{ nexo_usuarios }}"
+  loop_control:
+    label: "{{ item.uid }}"
+  register: smb_users_check
+  changed_when: false
+  failed_when: false
+
+- name: Dar de alta usuarios faltantes en Samba
+  ansible.builtin.command:
+    cmd: "smbpasswd -a -s {{ item.item.uid }}"
+    stdin: "{{ vault_user_passwords[item.item.uid] }}\n{{ vault_user_passwords[item.item.uid] }}\n"
+  loop: "{{ smb_users_check.results }}"
+  loop_control:
+    label: "{{ item.item.uid }}"
+  when: item.rc != 0
+  no_log: true
+
+- name: Habilitar e iniciar servicio Samba (smbd)
+  ansible.builtin.service:
+    name: smbd
+    state: started
+    enabled: true
+
+- name: Configurar exportaciones NFS (/etc/exports)
+  ansible.builtin.template:
+    src: exports.j2
+    dest: /etc/exports
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar NFS
+
+- name: Habilitar e iniciar servicio NFS
+  ansible.builtin.service:
+    name: nfs-kernel-server
+    state: started
+    enabled: true
