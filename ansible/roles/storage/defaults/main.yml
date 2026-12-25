@@ -1,0 +1,21 @@
+---
+storage_raid_device: "/dev/md0"
+storage_raid_disks:
+  - "/dev/sdb"
+  - "/dev/sdc"
+storage_mount_point: "/srv/nas"
+storage_common_group: "nexo"
+
+# Cuotas por área (en bloques de 1 KB: 800 MB soft / 1 GB hard)
+storage_area_quota_soft_kb: 819200
+storage_area_quota_hard_kb: 1048576
+
+# Áreas únicas tomadas dinámicamente de nexo_usuarios
+storage_areas: "{{ nexo_usuarios | map(attribute='area') | unique | list }}"
+
+# Redes autorizadas (LAN local /18, VNet Azure /24 y WireGuard /24)
+storage_smb_allowed_hosts: "127. 10.10.0.0/255.255.192.0 10.10.100.0/255.255.255.0 10.10.200.0/255.255.255.0"
+storage_nfs_allowed_cidrs:
+  - "10.10.0.0/18"
+  - "10.10.100.0/24"
+  - "10.10.200.0/24"

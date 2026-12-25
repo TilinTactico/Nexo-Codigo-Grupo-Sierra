@@ -1,0 +1,3 @@
+{{ storage_mount_point }}/compartido {% for cidr in storage_nfs_allowed_cidrs %}{{ cidr }}(rw,sync,no_subtree_check,root_squash){{ ' ' if not loop.last else '' }}{% endfor %}
+
+{{ storage_mount_point }}/areas {% for cidr in storage_nfs_allowed_cidrs %}{{ cidr }}(rw,sync,no_subtree_check,root_squash){{ ' ' if not loop.last else '' }}{% endfor %}

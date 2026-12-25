@@ -1,0 +1,33 @@
+[global]
+   workgroup = SIERRAVERDE
+   server string = NAS Coatepec - Grupo Sierra Verde
+   security = user
+   map to guest = never
+   hosts allow = {{ storage_smb_allowed_hosts }}
+   log file = /var/log/samba/log.%m
+   max log size = 1000
+   logging = file
+   obey pam restrictions = yes
+
+[compartido]
+   comment = Carpeta compartida general
+   path = {{ storage_mount_point }}/compartido
+   valid users = @{{ storage_common_group }}
+   writable = yes
+   browsable = yes
+   force group = {{ storage_common_group }}
+   create mask = 0664
+   directory mask = 2775
+
+{% for area in storage_areas %}
+[{{ area }}]
+   comment = Area {{ area }}
+   path = {{ storage_mount_point }}/areas/{{ area }}
+   valid users = @{{ area }}
+   writable = yes
+   browsable = yes
+   force group = {{ area }}
+   create mask = 0660
+   directory mask = 2770
+
+{% endfor %}
