@@ -1,0 +1,17 @@
+---
+mail_hostname: "mail.{{ nexo_domain }}"
+mail_vmail_user: "vmail"
+mail_vmail_uid: 5000
+mail_vmail_gid: 5000
+mail_vhosts_dir: "/var/mail/vhosts"
+mail_tls_cert: "/etc/ssl/certs/mail-sierraverde.crt"
+mail_tls_key: "/etc/ssl/private/mail-sierraverde.key"
+mail_dkim_dir: "/etc/opendkim"
+mail_dkim_key_bits: 1024
+mail_dkim_port: 12301
+mail_allowed_networks:
+  - "127.0.0.0/8"
+  - "10.10.0.0/18"
+  - "10.10.100.0/24"
+  - "10.10.200.0/24"
+mail_users: "{{ nexo_usuarios | selectattr('buzon', 'equalto', true) | list }}"

@@ -1,0 +1,72 @@
+# Configuración Dovecot 2.4 - Sede Coatepec (Grupo Sierra Verde)
+dovecot_config_version = 2.4.1
+dovecot_storage_version = 2.4.1
+
+protocols = imap lmtp
+listen = *
+
+# TLS
+ssl = yes
+ssl_server_cert_file = {{ mail_tls_cert }}
+ssl_server_key_file = {{ mail_tls_key }}
+
+# Autenticación (usuarios virtuales en passwd-file con SHA512-CRYPT)
+auth_allow_cleartext = yes
+auth_mechanisms = plain login
+auth_username_format = %{user}
+
+passdb nexo_users {
+  driver = passwd-file
+  passwd_file_path = /etc/dovecot/users
+}
+
+userdb nexo_users {
+  driver = passwd-file
+  passwd_file_path = /etc/dovecot/users
+}
+
+# Almacenamiento Maildir
+mail_driver = maildir
+mail_home = {{ mail_vhosts_dir }}/%{user | domain}/%{user | username}
+mail_path = %{home}/Maildir
+mail_uid = {{ mail_vmail_user }}
+mail_gid = {{ mail_vmail_user }}
+first_valid_uid = {{ mail_vmail_uid }}
+last_valid_uid = {{ mail_vmail_uid }}
+
+namespace inbox {
+  inbox = yes
+  mailbox Drafts {
+    auto = subscribe
+    special_use = \Drafts
+  }
+  mailbox Sent {
+    auto = subscribe
+    special_use = \Sent
+  }
+  mailbox Trash {
+    auto = subscribe
+    special_use = \Trash
+  }
+  mailbox Junk {
+    auto = subscribe
+    special_use = \Junk
+  }
+}
+
+# Sockets para Postfix (LMTP y SASL)
+service lmtp {
+  unix_listener /var/spool/postfix/private/dovecot-lmtp {
+    mode = 0600
+    user = postfix
+    group = postfix
+  }
+}
+
+service auth {
+  unix_listener /var/spool/postfix/private/auth {
+    mode = 0660
+    user = postfix
+    group = postfix
+  }
+}

@@ -1,0 +1,48 @@
+# Configuración Postfix - Sede Coatepec (Grupo Sierra Verde)
+smtpd_banner = $myhostname ESMTP
+biff = no
+append_dot_mydomain = no
+readme_directory = no
+compatibility_level = 3.6
+
+myhostname = {{ mail_hostname }}
+mydomain = {{ nexo_domain }}
+myorigin = $mydomain
+mydestination = localhost.$mydomain, localhost
+
+inet_interfaces = all
+inet_protocols = ipv4
+
+mynetworks = {{ mail_allowed_networks | join(' ') }}
+relayhost =
+
+# Dominios y buzones virtuales entregados por Dovecot LMTP
+virtual_mailbox_domains = {{ nexo_domain }}
+virtual_mailbox_maps = hash:/etc/postfix/vmailbox
+virtual_alias_maps = hash:/etc/postfix/virtual
+virtual_transport = lmtp:unix:private/dovecot-lmtp
+
+# Autenticación SASL con Dovecot
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = private/auth
+smtpd_sasl_auth_enable = yes
+smtpd_sasl_security_options = noanonymous
+smtpd_relay_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination
+
+# TLS (certificado autofirmado hasta integrar PKI de Xalapa)
+smtpd_tls_cert_file = {{ mail_tls_cert }}
+smtpd_tls_key_file = {{ mail_tls_key }}
+smtpd_tls_security_level = may
+smtpd_tls_auth_only = no
+smtp_tls_security_level = may
+
+# Milter OpenDKIM
+milter_protocol = 6
+milter_default_action = accept
+smtpd_milters = inet:127.0.0.1:{{ mail_dkim_port }}
+non_smtpd_milters = inet:127.0.0.1:{{ mail_dkim_port }}
+
+# Límites básicos
+mailbox_size_limit = 0
+recipient_delimiter = +
+message_size_limit = 26214400
