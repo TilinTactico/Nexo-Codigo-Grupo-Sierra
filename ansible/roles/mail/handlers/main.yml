@@ -1,0 +1,23 @@
+---
+- name: Regenerar mapa vmailbox
+  ansible.builtin.command: postmap /etc/postfix/vmailbox
+  changed_when: true
+
+- name: Regenerar mapa virtual
+  ansible.builtin.command: postmap /etc/postfix/virtual
+  changed_when: true
+
+- name: Reiniciar OpenDKIM
+  ansible.builtin.service:
+    name: opendkim
+    state: restarted
+
+- name: Reiniciar Dovecot
+  ansible.builtin.service:
+    name: dovecot
+    state: restarted
+
+- name: Reiniciar Postfix
+  ansible.builtin.service:
+    name: postfix
+    state: restarted

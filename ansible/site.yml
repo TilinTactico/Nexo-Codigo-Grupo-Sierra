@@ -18,3 +18,5 @@
   roles:
     - role: storage
       tags: [storage, raid, nas, smb, nfs]
+    - role: mail
+      tags: [mail, postfix, dovecot, dkim]

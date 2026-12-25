@@ -1,0 +1,22 @@
+Syslog                  yes
+SyslogSuccess           yes
+LogWhy                  yes
+UMask                   007
+
+Canonicalization        relaxed/simple
+Mode                    sv
+SubDomains              no
+AutoRestart             yes
+AutoRestartRate         10/1M
+Background              yes
+DNSTimeout              5
+SignatureAlgorithm      rsa-sha256
+
+UserID                  opendkim:opendkim
+Socket                  inet:{{ mail_dkim_port }}@localhost
+PidFile                 /run/opendkim/opendkim.pid
+
+KeyTable                {{ mail_dkim_dir }}/key.table
+SigningTable            refile:{{ mail_dkim_dir }}/signing.table
+ExternalIgnoreList      {{ mail_dkim_dir }}/trusted.hosts
+InternalHosts           {{ mail_dkim_dir }}/trusted.hosts

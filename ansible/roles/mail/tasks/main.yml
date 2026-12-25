@@ -1,0 +1,275 @@
+---
+- name: Preconfigurar debconf para Postfix (Internet Site)
+  ansible.builtin.debconf:
+    name: postfix
+    question: "{{ item.question }}"
+    value: "{{ item.value }}"
+    vtype: "{{ item.vtype }}"
+  loop:
+    - { question: "postfix/main_mailer_type", value: "Internet Site", vtype: "select" }
+    - { question: "postfix/mailname", value: "{{ nexo_domain }}", vtype: "string" }
+
+- name: Instalar paquetes de correo, OpenDKIM y utilidades de prueba
+  ansible.builtin.apt:
+    name:
+      - postfix
+      - dovecot-core
+      - dovecot-imapd
+      - dovecot-lmtpd
+      - opendkim
+      - opendkim-tools
+      - openssl
+      - ssl-cert
+      - swaks
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Crear grupo vmail para buzones virtuales
+  ansible.builtin.group:
+    name: "{{ mail_vmail_user }}"
+    gid: "{{ mail_vmail_gid }}"
+    system: true
+    state: present
+
+- name: Crear usuario vmail sin acceso SSH
+  ansible.builtin.user:
+    name: "{{ mail_vmail_user }}"
+    uid: "{{ mail_vmail_uid }}"
+    group: "{{ mail_vmail_user }}"
+    home: "{{ mail_vhosts_dir }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+    state: present
+
+- name: Crear estructura de directorios para buzones virtuales
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ mail_vmail_user }}"
+    group: "{{ mail_vmail_user }}"
+    mode: "0770"
+  loop:
+    - "{{ mail_vhosts_dir }}"
+    - "{{ mail_vhosts_dir }}/{{ nexo_domain }}"
+
+- name: Generar certificado TLS autofirmado para correo
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048
+    -keyout {{ mail_tls_key }}
+    -out {{ mail_tls_cert }}
+    -subj "/CN={{ mail_hostname }}"
+    -addext "subjectAltName=DNS:{{ mail_hostname }},DNS:webmail.{{ nexo_domain }},IP:{{ nexo_ips.coatepec }}"
+  args:
+    creates: "{{ mail_tls_cert }}"
+  notify:
+    - Reiniciar Postfix
+    - Reiniciar Dovecot
+
+- name: Ajustar permisos del certificado y llave TLS
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ mail_tls_cert }}", group: "root", mode: "0644" }
+    - { path: "{{ mail_tls_key }}", group: "ssl-cert", mode: "0640" }
+
+- name: Agregar usuarios de servicio postfix y dovecot al grupo ssl-cert
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: ssl-cert
+    append: true
+  loop:
+    - postfix
+    - dovecot
+  notify:
+    - Reiniciar Postfix
+    - Reiniciar Dovecot
+
+# ── OpenDKIM ────────────────────────────────────────────────────────────
+- name: Crear directorios de OpenDKIM
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: opendkim
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ mail_dkim_dir }}", owner: "root", mode: "0755" }
+    - { path: "{{ mail_dkim_dir }}/keys", owner: "opendkim", mode: "0750" }
+    - { path: "{{ mail_dkim_dir }}/keys/{{ nexo_domain }}", owner: "opendkim", mode: "0750" }
+
+- name: Generar par de llaves DKIM ({{ mail_dkim_key_bits }} bits)
+  ansible.builtin.command: >
+    opendkim-genkey -b {{ mail_dkim_key_bits }}
+    -s {{ mail_dkim_selector }}
+    -d {{ nexo_domain }}
+    -D {{ mail_dkim_dir }}/keys/{{ nexo_domain }}
+  args:
+    creates: "{{ mail_dkim_dir }}/keys/{{ nexo_domain }}/{{ mail_dkim_selector }}.private"
+  notify: Reiniciar OpenDKIM
+
+- name: Asegurar permisos de las llaves DKIM
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: opendkim
+    group: opendkim
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ mail_dkim_dir }}/keys/{{ nexo_domain }}/{{ mail_dkim_selector }}.private", mode: "0600" }
+    - { path: "{{ mail_dkim_dir }}/keys/{{ nexo_domain }}/{{ mail_dkim_selector }}.txt", mode: "0644" }
+
+- name: Configurar OpenDKIM (opendkim.conf y tablas)
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: opendkim
+    mode: "0640"
+  loop:
+    - { src: "opendkim.conf.j2", dest: "/etc/opendkim.conf" }
+    - { src: "key.table.j2", dest: "{{ mail_dkim_dir }}/key.table" }
+    - { src: "signing.table.j2", dest: "{{ mail_dkim_dir }}/signing.table" }
+    - { src: "trusted.hosts.j2", dest: "{{ mail_dkim_dir }}/trusted.hosts" }
+  notify: Reiniciar OpenDKIM
+
+- name: Verificar si existe /etc/default/opendkim
+  ansible.builtin.stat:
+    path: /etc/default/opendkim
+  register: opendkim_default_stat
+
+- name: Alinear SOCKET en /etc/default/opendkim
+  ansible.builtin.lineinfile:
+    path: /etc/default/opendkim
+    regexp: "^#?SOCKET="
+    line: 'SOCKET="inet:{{ mail_dkim_port }}@localhost"'
+  when: opendkim_default_stat.stat.exists
+  notify: Reiniciar OpenDKIM
+
+# ── Dovecot 2.4 ─────────────────────────────────────────────────────────
+- name: Configurar Dovecot (/etc/dovecot/dovecot.conf)
+  ansible.builtin.template:
+    src: dovecot.conf.j2
+    dest: /etc/dovecot/dovecot.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar Dovecot
+
+- name: Garantizar archivo /etc/dovecot/users con permisos restringidos
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/dovecot/users
+    force: false
+    owner: root
+    group: dovecot
+    mode: "0640"
+
+- name: Verificar usuarios ya registrados en /etc/dovecot/users
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -qE
+      - "^{{ item.mail | regex_escape }}:"
+      - /etc/dovecot/users
+  loop: "{{ mail_users }}"
+  loop_control:
+    label: "{{ item.mail }}"
+  register: dovecot_users_check
+  changed_when: false
+  failed_when: false
+
+- name: Generar hash SHA512-CRYPT para usuarios faltantes en Dovecot
+  ansible.builtin.command:
+    cmd: "doveadm pw -s SHA512-CRYPT"
+    stdin: "{{ vault_user_passwords[item.item.uid] }}\n{{ vault_user_passwords[item.item.uid] }}\n"
+  loop: "{{ dovecot_users_check.results }}"
+  loop_control:
+    label: "{{ item.item.mail }}"
+  when: item.rc != 0
+  register: dovecot_hashes
+  changed_when: false
+  no_log: true
+
+- name: Registrar usuarios faltantes en /etc/dovecot/users
+  ansible.builtin.lineinfile:
+    path: /etc/dovecot/users
+    regexp: "^{{ item.item.item.mail | regex_escape }}:"
+    line: "{{ item.item.item.mail }}:{{ item.stdout_lines | last | trim }}:{{ mail_vmail_uid }}:{{ mail_vmail_gid }}::{{ mail_vhosts_dir }}/{{ nexo_domain }}/{{ item.item.item.uid }}::"
+    owner: root
+    group: dovecot
+    mode: "0640"
+  loop: "{{ dovecot_hashes.results }}"
+  loop_control:
+    label: "{{ item.item.item.mail }}"
+  when: not (item.skipped | default(false))
+  no_log: true
+
+# ── Postfix ─────────────────────────────────────────────────────────────
+- name: Configurar /etc/mailname
+  ansible.builtin.copy:
+    content: "{{ nexo_domain }}\n"
+    dest: /etc/mailname
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Configurar Postfix (/etc/postfix/main.cf)
+  ansible.builtin.template:
+    src: main.cf.j2
+    dest: /etc/postfix/main.cf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar Postfix
+
+- name: Configurar mapa vmailbox de Postfix
+  ansible.builtin.template:
+    src: vmailbox.j2
+    dest: /etc/postfix/vmailbox
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Regenerar mapa vmailbox
+    - Reiniciar Postfix
+
+- name: Configurar mapa virtual de Postfix
+  ansible.builtin.template:
+    src: virtual.j2
+    dest: /etc/postfix/virtual
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Regenerar mapa virtual
+    - Reiniciar Postfix
+
+- name: Habilitar puerto submission (587) en Postfix (master.cf)
+  ansible.builtin.blockinfile:
+    path: /etc/postfix/master.cf
+    marker: "# {mark} ANSIBLE MANAGED BLOCK - NEXO SUBMISSION"
+    block: |
+      submission inet n       -       y       -       -       smtpd
+        -o syslog_name=postfix/submission
+        -o smtpd_tls_security_level=may
+        -o smtpd_sasl_auth_enable=yes
+        -o smtpd_client_restrictions=permit_sasl_authenticated,reject
+  notify: Reiniciar Postfix
+
+- name: Aplicar mapas y reinicios pendientes antes de verificar servicios
+  ansible.builtin.meta: flush_handlers
+
+- name: Habilitar e iniciar servicios de correo
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - opendkim
+    - dovecot
+    - postfix
