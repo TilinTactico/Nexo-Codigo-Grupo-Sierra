@@ -1,0 +1,21 @@
+# Gestionado por Ansible (roles/wireguard). No editar a mano.
+[Interface]
+Address = {{ wg_address }}
+ListenPort = {{ wg_listen_port }}
+PrivateKey = {{ wg_private_key }}
+{% if wg_enable_forwarding | bool %}
+# Gateway: permite reenviar LAN <-> túnel (Docker pone FORWARD en DROP) y
+# enmascara el tráfico que viene de Azure hacia la LAN del laboratorio.
+PostUp = iptables -I FORWARD 1 -i %i -j ACCEPT; iptables -I FORWARD 1 -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -s {{ wg_tunnel_cidr | default('10.10.200.0/24') }} -o {{ wg_lan_iface }} -j MASQUERADE
+PostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -s {{ wg_tunnel_cidr | default('10.10.200.0/24') }} -o {{ wg_lan_iface }} -j MASQUERADE
+{% endif %}
+
+[Peer]
+PublicKey = {{ wg_peer_public_key }}
+AllowedIPs = {{ wg_peer_allowed_ips | join(', ') }}
+{% if wg_peer_endpoint is defined %}
+Endpoint = {{ wg_peer_endpoint }}
+{% endif %}
+{% if wg_peer_endpoint is defined %}
+PersistentKeepalive = {{ wg_persistent_keepalive }}
+{% endif %}
