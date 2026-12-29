@@ -1,4 +1,11 @@
 ---
+- name: Rutas estaticas LAN hacia Azure (via Huatusco)
+  hosts: xalapa:coatepec
+  become: true
+  roles:
+    - role: rutas
+      tags: [rutas, network]
+      
 - name: Aprovisionamiento Sede Xalapa
   hosts: xalapa
   become: true
