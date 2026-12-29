@@ -1,0 +1,13 @@
+---
+roundcube_hostname: "webmail.{{ nexo_domain }}"
+roundcube_db_dir: "/var/lib/roundcube/db"
+roundcube_db_path: "{{ roundcube_db_dir }}/roundcube.sqlite"
+roundcube_docroot: "/var/lib/roundcube/public_html"
+roundcube_tls_cert: "/etc/ssl/certs/mail-sierraverde.crt"
+roundcube_tls_key: "/etc/ssl/private/mail-sierraverde.key"
+roundcube_imap_host: "ssl://127.0.0.1:993"
+roundcube_smtp_host: "tls://127.0.0.1:587"
+roundcube_des_key_file: "/etc/roundcube/des_key"
+roundcube_language: "es_ES"
+roundcube_timezone: "America/Mexico_City"
+roundcube_product_name: "Webmail Grupo Sierra Verde"

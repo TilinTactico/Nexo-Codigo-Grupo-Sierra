@@ -1,0 +1,120 @@
+---
+- name: Preconfigurar debconf para roundcube-core
+  ansible.builtin.debconf:
+    name: roundcube-core
+    question: "{{ item.question }}"
+    value: "{{ item.value }}"
+    vtype: "{{ item.vtype }}"
+  loop:
+    - { question: "roundcube/dbconfig-install", value: "false", vtype: "boolean" }
+    - { question: "roundcube/reconfigure-webserver", value: "apache2", vtype: "multiselect" }
+
+- name: Instalar Apache2, PHP, SQLite3 y Roundcube
+  ansible.builtin.apt:
+    name:
+      - apache2
+      - libapache2-mod-php
+      - sqlite3
+      - php-sqlite3
+      - roundcube-sqlite3
+      - roundcube
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Crear directorio para la base SQLite de Roundcube
+  ansible.builtin.file:
+    path: "{{ roundcube_db_dir }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0750"
+
+- name: Inicializar base de datos SQLite de Roundcube
+  ansible.builtin.shell: "sqlite3 {{ roundcube_db_path }} < /usr/share/roundcube/SQL/sqlite.initial.sql"
+  args:
+    creates: "{{ roundcube_db_path }}"
+
+- name: Ajustar permisos de la base de datos SQLite
+  ansible.builtin.file:
+    path: "{{ roundcube_db_path }}"
+    owner: www-data
+    group: www-data
+    mode: "0640"
+
+- name: Generar des_key persistente de 24 caracteres
+  ansible.builtin.shell: "openssl rand -hex 12 | tr -d '\\n' > {{ roundcube_des_key_file }}"
+  args:
+    creates: "{{ roundcube_des_key_file }}"
+
+- name: Proteger archivo des_key
+  ansible.builtin.file:
+    path: "{{ roundcube_des_key_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Leer des_key desde el servidor
+  ansible.builtin.slurp:
+    src: "{{ roundcube_des_key_file }}"
+  register: roundcube_des_key_raw
+  no_log: true
+
+- name: Guardar des_key en variable de ejecucion
+  ansible.builtin.set_fact:
+    roundcube_des_key: "{{ roundcube_des_key_raw.content | b64decode | trim }}"
+  no_log: true
+
+- name: Configurar Roundcube (/etc/roundcube/config.inc.php)
+  ansible.builtin.template:
+    src: config.inc.php.j2
+    dest: /etc/roundcube/config.inc.php
+    owner: root
+    group: www-data
+    mode: "0640"
+  no_log: true
+
+- name: Habilitar modulos necesarios de Apache (ssl, rewrite, headers)
+  ansible.builtin.command: "a2enmod {{ item }}"
+  args:
+    creates: "/etc/apache2/mods-enabled/{{ item }}.load"
+  loop:
+    - ssl
+    - rewrite
+    - headers
+  notify: Reiniciar Apache
+
+- name: Configurar VirtualHost de webmail en Apache
+  ansible.builtin.template:
+    src: webmail.conf.j2
+    dest: /etc/apache2/sites-available/webmail.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar Apache
+
+- name: Deshabilitar sitio por defecto de Apache (000-default)
+  ansible.builtin.command: a2dissite 000-default.conf
+  args:
+    removes: /etc/apache2/sites-enabled/000-default.conf
+  notify: Recargar Apache
+
+- name: Habilitar sitio webmail.conf en Apache
+  ansible.builtin.command: a2ensite webmail.conf
+  args:
+    creates: /etc/apache2/sites-enabled/webmail.conf
+  notify: Recargar Apache
+
+- name: Validar configuracion de Apache antes de recargar
+  ansible.builtin.command: apache2ctl configtest
+  changed_when: false
+
+- name: Aplicar reinicios y recargas pendientes de Apache
+  ansible.builtin.meta: flush_handlers
+
+- name: Habilitar e iniciar servicio Apache2
+  ansible.builtin.service:
+    name: apache2
+    state: started
+    enabled: true

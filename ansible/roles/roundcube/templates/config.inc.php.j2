@@ -1,0 +1,53 @@
+<?php
+// Configuración Roundcube 1.6 - Sede Coatepec (Grupo Sierra Verde)
+$config = [];
+
+// Base de datos SQLite3 (inicializada por Ansible)
+$config['db_dsnw'] = 'sqlite:////{{ roundcube_db_path | regex_replace("^/", "") }}?mode=0640';
+
+// Servidor IMAP (Dovecot local IMAPS 993)
+$config['imap_host'] = '{{ roundcube_imap_host }}';
+$config['imap_conn_options'] = [
+    'ssl' => [
+        // Certificado autofirmado hasta integrar CA de Xalapa (PKI)
+        'verify_peer'       => false,
+        'verify_peer_name'  => false,
+        'allow_self_signed' => true,
+    ],
+];
+
+// Servidor SMTP (Postfix submission local STARTTLS 587)
+$config['smtp_host'] = '{{ roundcube_smtp_host }}';
+$config['smtp_user'] = '%u';
+$config['smtp_pass'] = '%p';
+$config['smtp_conn_options'] = [
+    'ssl' => [
+        'verify_peer'       => false,
+        'verify_peer_name'  => false,
+        'allow_self_signed' => true,
+    ],
+];
+
+// Dominio de inicio de sesión y remitente
+$config['username_domain'] = '{{ nexo_domain }}';
+$config['mail_domain'] = '{{ nexo_domain }}';
+
+// Seguridad y sesión
+$config['des_key'] = '{{ roundcube_des_key }}';
+$config['enable_installer'] = false;
+$config['ip_check'] = true;
+
+// Interfaz, idioma y zona horaria
+$config['product_name'] = '{{ roundcube_product_name }}';
+$config['support_url'] = '';
+$config['skin'] = 'elastic';
+$config['language'] = '{{ roundcube_language }}';
+$config['timezone'] = '{{ roundcube_timezone }}';
+$config['plugins'] = [];
+
+// Directorios estándar de Debian
+$config['temp_dir'] = '/var/lib/roundcube/temp';
+$config['log_dir'] = '/var/log/roundcube';
+$config['log_driver'] = 'file';
+$config['log_logins'] = true;
+$config['smtp_log'] = true;
