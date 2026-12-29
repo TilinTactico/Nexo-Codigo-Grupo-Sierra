@@ -36,7 +36,35 @@
     mode: "0600"
   no_log: true
   notify: Reiniciar WireGuard
+  
+- name: Directorio de override systemd para wg-quick
+  ansible.builtin.file:
+    path: "/etc/systemd/system/wg-quick@{{ wg_interface }}.service.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
 
+- name: Esperar red y reintentar wg-quick si falla
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/wg-quick@{{ wg_interface }}.service.d/override.conf"
+    content: |
+      [Unit]
+      Wants=network-online.target nss-lookup.target
+      After=network-online.target nss-lookup.target
+      StartLimitIntervalSec=0
+
+      [Service]
+      Restart=on-failure
+      RestartSec=15
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar systemd
+
+- name: Aplicar override de systemd ahora
+  ansible.builtin.meta: flush_handlers
+  
 - name: Habilitar e iniciar wg-quick@{{ wg_interface }}
   ansible.builtin.systemd_service:
     name: "wg-quick@{{ wg_interface }}"
