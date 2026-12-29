@@ -1,0 +1,10 @@
+#!/bin/sh
+# Rutas estaticas hacia Azure y red WireGuard via Huatusco ({{ nexo_ips.huatusco }})
+set -e
+
+[ "$IFACE" = "{{ rutas_lan_iface }}" ] || exit 0
+[ "$ADDRFAM" = "inet" ] || exit 0
+
+{% for destino in rutas_azure_redes %}
+ip route replace {{ destino }} via {{ nexo_ips.huatusco }} dev {{ rutas_lan_iface }}
+{% endfor %}

@@ -1,0 +1,21 @@
+---
+- name: Desplegar hook persistente de rutas estaticas en if-up.d
+  ansible.builtin.template:
+    src: nexo-rutas-azure.j2
+    dest: /etc/network/if-up.d/nexo-rutas-azure
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Consultar rutas estaticas activas hacia Azure y WireGuard
+  ansible.builtin.command: "ip route show {{ item }}"
+  loop: "{{ rutas_azure_redes }}"
+  register: rutas_actuales
+  changed_when: false
+
+- name: Aplicar rutas estaticas en caliente via Huatusco
+  ansible.builtin.command: "ip route replace {{ item.item }} via {{ nexo_ips.huatusco }} dev {{ rutas_lan_iface }}"
+  loop: "{{ rutas_actuales.results }}"
+  loop_control:
+    label: "{{ item.item }} via {{ nexo_ips.huatusco }}"
+  when: "('via ' ~ nexo_ips.huatusco ~ ' dev ' ~ rutas_lan_iface) not in item.stdout"
