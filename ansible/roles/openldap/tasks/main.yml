@@ -110,11 +110,25 @@
       ou: "{{ item.ou }}"
       departmentNumber: "{{ item.area }}"
       title: "{{ item.rol }}"
+      employeeType: "{{ item.estado | default('activo') }}"
   loop: "{{ nexo_usuarios }}"
   loop_control:
     label: "{{ item.uid }} ({{ item.ou }})"
 
-- name: Asignar contrasenas SSHA a los usuarios corporativos
+- name: Sincronizar estado de usuarios corporativos (employeeType) en OpenLDAP
+  community.general.ldap_attrs:
+    server_uri: "ldap://127.0.0.1/"
+    bind_dn: "{{ ldap_admin_user }}"
+    bind_pw: "{{ vault_ldap_admin_password }}"
+    dn: "uid={{ item.uid }},ou={{ item.ou }},{{ ldap_base_dn }}"
+    state: exact
+    attributes:
+      employeeType: "{{ item.estado | default('activo') }}"
+  loop: "{{ nexo_usuarios }}"
+  loop_control:
+    label: "{{ item.uid }} -> {{ item.estado | default('activo') }}"
+
+- name: Asignar contrasenas SSHA a los usuarios corporativos activos
   community.general.ldap_passwd:
     server_uri: "ldap://127.0.0.1/"
     bind_dn: "{{ ldap_admin_user }}"
@@ -124,8 +138,23 @@
   loop: "{{ nexo_usuarios }}"
   loop_control:
     label: "{{ item.uid }}"
+  when: (item.estado | default('activo')) == 'activo'
   no_log: true
 
+- name: Bloquear autenticacion LDAP para usuarios inactivos
+  community.general.ldap_attrs:
+    server_uri: "ldap://127.0.0.1/"
+    bind_dn: "{{ ldap_admin_user }}"
+    bind_pw: "{{ vault_ldap_admin_password }}"
+    dn: "uid={{ item.uid }},ou={{ item.ou }},{{ ldap_base_dn }}"
+    state: exact
+    attributes:
+      userPassword: "{LOCKED}"
+  loop: "{{ nexo_usuarios }}"
+  loop_control:
+    label: "{{ item.uid }} (bloqueado)"
+  when: (item.estado | default('activo')) != 'activo'
+  
 - name: Endurecer ACLs de OpenLDAP (bloquear lectura anonima, permitir readonly)
   community.general.ldap_attrs:
     server_uri: "ldapi:///"

@@ -18,6 +18,7 @@ nexo_usuarios:
     area: "direccion"
     rol: "admin"
     buzon: true
+    estado: "activo"
 
   - uid: "imendoza"
     nombre: "Ivan"
@@ -27,6 +28,7 @@ nexo_usuarios:
     area: "operaciones"
     rol: "operador"
     buzon: true
+    estado: "activo"
 
   - uid: "turibe"
     nombre: "Tomas"
@@ -36,6 +38,7 @@ nexo_usuarios:
     area: "campo"
     rol: "operador"
     buzon: true
+    estado: "activo"
 
   - uid: "preyes"
     nombre: "Paola"
@@ -45,3 +48,4 @@ nexo_usuarios:
     area: "monitoreo"
     rol: "admin"
     buzon: true
+    estado: "activo"
