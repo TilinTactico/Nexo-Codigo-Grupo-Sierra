@@ -1,0 +1,12 @@
+---
+# Valores por defecto del túnel sitio-a-nube (Línea Base: 10.10.200.0/24)
+wg_interface: wg0
+wg_listen_port: 51820
+wg_persistent_keepalive: 25
+# Definir por host en group_vars:
+#   wg_address, wg_private_key, wg_peer_public_key, wg_peer_allowed_ips
+# Opcionales:
+#   wg_peer_endpoint        (solo el lado que inicia el túnel: hua-mon01)
+#   wg_enable_forwarding    (true en el gateway hua-mon01)
+#   wg_lan_iface            (interfaz hacia la LAN del laboratorio, p. ej. eth1)
+wg_enable_forwarding: false

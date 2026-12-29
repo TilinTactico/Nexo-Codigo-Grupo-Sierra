@@ -1,0 +1,14 @@
+---
+# hua-mon01: gateway local del túnel; inicia la conexión hacia Azure
+wg_address: "10.10.200.2/24"
+wg_private_key: "{{ vault_wg_hua_private }}"
+wg_peer_public_key: "{{ vault_wg_az_public }}"
+wg_peer_allowed_ips:
+  - 10.10.200.1/32
+  - 10.10.100.0/24
+# FQDN de az-portal01 (salida de `tofu output -raw fqdn`). Ajustar por sandbox,
+# o sobrescribir con: -e wg_az_fqdn=nexo-demo.northcentralus.cloudapp.azure.com
+wg_az_fqdn: "nexo-dev-c.northcentralus.cloudapp.azure.com"
+wg_peer_endpoint: "{{ wg_az_fqdn }}:51820"
+wg_enable_forwarding: true
+wg_lan_iface: eth1   # verificar con: ip -br a  (debe ser la que tiene 10.10.40.10)

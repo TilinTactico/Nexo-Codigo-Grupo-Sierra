@@ -1,0 +1,14 @@
+---
+# Túnel WireGuard sitio-a-nube. Primero Azure (escucha) y luego Huatusco (inicia).
+# Ejecutar:  ansible-playbook wireguard.yml
+- name: WireGuard en az-portal01 (extremo en la nube)
+  hosts: azure
+  become: true
+  roles:
+    - wireguard
+
+- name: WireGuard en hua-mon01 (gateway local)
+  hosts: huatusco
+  become: true
+  roles:
+    - wireguard
