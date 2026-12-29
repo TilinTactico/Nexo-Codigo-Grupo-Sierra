@@ -4,6 +4,7 @@ nexo_timezone: "America/Mexico_City"
 
 ldap_base_dn: "dc=sierraverde,dc=test"
 ldap_admin_user: "cn=admin,dc=sierraverde,dc=test"
+ldap_readonly_user: "cn=readonly,{{ ldap_base_dn }}"
 
 nexo_ips:
   xalapa: "10.10.10.10"

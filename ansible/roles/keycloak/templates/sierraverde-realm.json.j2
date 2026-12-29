@@ -89,6 +89,7 @@
           "rdnLDAPAttribute": ["uid"],
           "uuidLDAPAttribute": ["entryUUID"],
           "userObjectClasses": ["inetOrgPerson, organizationalPerson"],
+          "customUserSearchFilter": ["(employeeType=activo)"],
           "connectionUrl": ["ldap://{{ nexo_ips.xalapa }}:389"],
           "usersDn": ["{{ ldap_base_dn }}"],
           "authType": ["simple"],
