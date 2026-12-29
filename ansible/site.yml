@@ -20,3 +20,5 @@
       tags: [storage, raid, nas, smb, nfs]
     - role: mail
       tags: [mail, postfix, dovecot, dkim]
+    - role: roundcube
+      tags: [roundcube, webmail]
