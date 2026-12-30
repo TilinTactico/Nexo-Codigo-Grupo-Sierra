@@ -1,0 +1,94 @@
+---
+- name: Crear directorios del portal
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ portal_base_dir }}"
+    - "{{ portal_base_dir }}/app"
+    - "{{ portal_base_dir }}/certs"
+    - "{{ portal_base_dir }}/db-init"
+
+- name: Leer la CA interna desde Xalapa
+  ansible.builtin.slurp:
+    src: "{{ portal_ca_src_path }}"
+  delegate_to: "{{ portal_ca_src_host }}"
+  become: true
+  register: portal_ca
+
+- name: Instalar la CA interna para validar a Keycloak
+  ansible.builtin.copy:
+    content: "{{ portal_ca.content | b64decode }}"
+    dest: "{{ portal_base_dir }}/certs/ca.crt"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reconstruir imagen del portal
+
+- name: Copiar código de la aplicación
+  ansible.builtin.copy:
+    src: app/
+    dest: "{{ portal_base_dir }}/app/"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reconstruir imagen del portal
+
+- name: Copiar script de inicialización de la base de datos
+  ansible.builtin.copy:
+    src: db-init/
+    dest: "{{ portal_base_dir }}/db-init/"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Desplegar variables sensibles .env
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ portal_base_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Desplegar docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ portal_base_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Desplegar Caddyfile
+  ansible.builtin.template:
+    src: Caddyfile.j2
+    dest: "{{ portal_base_dir }}/Caddyfile"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Aplicar reconstrucción de imagen pendiente
+  ansible.builtin.meta: flush_handlers
+
+- name: Levantar stack del portal con Docker Compose
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ portal_base_dir }}"
+  register: portal_compose
+  changed_when: >
+    'Started' in portal_compose.stderr
+    or 'Created' in portal_compose.stderr
+    or 'Recreated' in portal_compose.stderr
+
+- name: Esperar a que la aplicación responda
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8000/healthz"
+    status_code: 200
+  register: portal_health
+  retries: 30
+  delay: 5
+  until: portal_health.status == 200
+  changed_when: false

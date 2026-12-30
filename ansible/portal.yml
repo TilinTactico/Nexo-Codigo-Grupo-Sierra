@@ -1,0 +1,10 @@
+---
+# Portal de trazabilidad (FastAPI + PostgreSQL + Caddy) y agente Zabbix en az-portal01.
+# Requiere: Azure arriba, túnel WireGuard con handshake y xal-id01 encendida
+# (de ahí se toma la CA interna). Ejecutar:  ansible-playbook portal.yml
+- name: Portal de trazabilidad y monitoreo en az-portal01
+  hosts: azure
+  become: true
+  roles:
+    - portal
+    - zabbix_agent

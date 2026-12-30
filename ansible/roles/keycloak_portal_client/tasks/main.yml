@@ -1,0 +1,110 @@
+---
+# Asegura el cliente OIDC "portal" en el realm sierraverde, de forma idempotente,
+# usando kcadm.sh dentro del contenedor. Funciona aunque el realm ya exista
+# (la importación declarativa solo corre al crearlo).
+- name: Autenticar kcadm contra Keycloak
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ kcp_container }}"
+      - sh
+      - -c
+      - >-
+        U="${KC_BOOTSTRAP_ADMIN_USERNAME:-$KEYCLOAK_ADMIN}";
+        P="${KC_BOOTSTRAP_ADMIN_PASSWORD:-$KEYCLOAK_ADMIN_PASSWORD}";
+        /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080
+        --realm master --user "$U" --password "$P"
+  changed_when: false
+  no_log: true
+
+- name: Consultar si el cliente existe
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ kcp_container }}"
+      - /opt/keycloak/bin/kcadm.sh
+      - get
+      - clients
+      - -r
+      - "{{ kcp_realm }}"
+      - -q
+      - "clientId={{ kcp_client_id }}"
+      - --fields
+      - id,redirectUris
+  register: kcp_get
+  changed_when: false
+
+- name: Interpretar respuesta
+  ansible.builtin.set_fact:
+    kcp_found: "{{ kcp_get.stdout | from_json }}"
+
+- name: Crear el cliente si no existe
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ kcp_container }}"
+      - /opt/keycloak/bin/kcadm.sh
+      - create
+      - clients
+      - -r
+      - "{{ kcp_realm }}"
+      - -s
+      - "clientId={{ kcp_client_id }}"
+      - -s
+      - enabled=true
+      - -s
+      - protocol=openid-connect
+      - -s
+      - publicClient=false
+      - -s
+      - standardFlowEnabled=true
+      - -s
+      - directAccessGrantsEnabled=false
+      - -s
+      - "secret={{ kcp_secret }}"
+      - -s
+      - "redirectUris={{ kcp_redirects | to_json }}"
+      - -s
+      - 'webOrigins=["+"]'
+  when: kcp_found | length == 0
+  no_log: true
+
+- name: Leer el secreto actual del cliente
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ kcp_container }}"
+      - /opt/keycloak/bin/kcadm.sh
+      - get
+      - "clients/{{ kcp_found[0].id }}/client-secret"
+      - -r
+      - "{{ kcp_realm }}"
+  register: kcp_secret_actual
+  changed_when: false
+  when: kcp_found | length > 0
+  no_log: true
+
+- name: Actualizar secreto o redirecciones si difieren
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ kcp_container }}"
+      - /opt/keycloak/bin/kcadm.sh
+      - update
+      - "clients/{{ kcp_found[0].id }}"
+      - -r
+      - "{{ kcp_realm }}"
+      - -s
+      - "secret={{ kcp_secret }}"
+      - -s
+      - "redirectUris={{ kcp_redirects | to_json }}"
+  when:
+    - kcp_found | length > 0
+    - (kcp_secret_actual.stdout | from_json).value != kcp_secret
+      or (kcp_found[0].redirectUris | default([]) | sort) != (kcp_redirects | sort)
+  no_log: true

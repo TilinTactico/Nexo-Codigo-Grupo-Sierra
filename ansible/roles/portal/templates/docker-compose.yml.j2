@@ -1,0 +1,68 @@
+# Gestionado por Ansible (roles/portal). No editar a mano.
+services:
+  db:
+    image: {{ portal_pg_image }}
+    container_name: nexo-portal-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: {{ portal_db_name }}
+      POSTGRES_USER: {{ portal_db_user }}
+      POSTGRES_PASSWORD: ${PORTAL_DB_PASSWORD}
+      BACKUP_PASSWORD: ${PORTAL_BACKUP_PASSWORD}
+    volumes:
+      - portal_pg_data:/var/lib/postgresql/data
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # Solo en la IP privada de la VM: alcanzable por el túnel, no desde internet
+      - "{{ portal_db_bind_ip }}:5432:5432"
+    mem_limit: {{ portal_mem_db }}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  portal:
+    image: {{ portal_image }}
+    build: ./app
+    container_name: nexo-portal-app
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://{{ portal_db_user }}:${PORTAL_DB_PASSWORD}@db:5432/{{ portal_db_name }}"
+      PUBLIC_URL: "https://{{ portal_fqdn }}"
+      OIDC_ISSUER: "{{ portal_oidc_issuer }}"
+      OIDC_CLIENT_ID: "{{ portal_oidc_client_id }}"
+      OIDC_CLIENT_SECRET: ${PORTAL_OIDC_SECRET}
+      SESSION_SECRET: ${PORTAL_SESSION_SECRET}
+      SSL_CERT_FILE: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+    extra_hosts:
+      # sso.sierraverde.test se resuelve hacia Xalapa a través del túnel WireGuard
+      - "sso.{{ nexo_domain }}:{{ portal_keycloak_ip }}"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    mem_limit: {{ portal_mem_app }}
+
+  caddy:
+    image: {{ portal_caddy_image }}
+    container_name: nexo-portal-caddy
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - portal
+    mem_limit: {{ portal_mem_caddy }}
+
+volumes:
+  portal_pg_data:
+  caddy_data:
+  caddy_config:
