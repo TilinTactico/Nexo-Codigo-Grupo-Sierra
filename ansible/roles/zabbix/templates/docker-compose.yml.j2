@@ -1,0 +1,49 @@
+# Gestionado por Ansible (roles/zabbix). No editar a mano.
+services:
+  zbx-db:
+    image: {{ zbx_pg_image }}
+    container_name: nexo-zabbix-db
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - zbx_pg_data:/var/lib/postgresql/data
+    mem_limit: {{ zbx_mem_db }}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  zbx-server:
+    image: {{ zbx_server_image }}
+    container_name: nexo-zabbix-server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_SERVER_HOST: zbx-db
+    depends_on:
+      zbx-db:
+        condition: service_healthy
+    ports:
+      - "10051:10051"
+    mem_limit: {{ zbx_mem_server }}
+
+  zbx-web:
+    image: {{ zbx_web_image }}
+    container_name: nexo-zabbix-web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_SERVER_HOST: zbx-db
+      ZBX_SERVER_HOST: zbx-server
+      ZBX_SERVER_NAME: "Sierra Verde - Monitoreo"
+      PHP_TZ: "{{ zbx_timezone }}"
+    depends_on:
+      - zbx-db
+      - zbx-server
+    ports:
+      - "127.0.0.1:{{ zbx_web_port }}:8080"
+    mem_limit: {{ zbx_mem_web }}
+
+volumes:
+  zbx_pg_data:

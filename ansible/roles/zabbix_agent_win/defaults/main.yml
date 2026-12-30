@@ -1,0 +1,7 @@
+---
+zbxw_version: "7.0.33"
+zbxw_msi_url: "https://cdn.zabbix.com/zabbix/binaries/stable/7.0/{{ zbxw_version }}/zabbix_agent-{{ zbxw_version }}-windows-amd64-openssl.msi"
+zbxw_msi_path: 'C:\Windows\Temp\zabbix_agent.msi'
+zbxw_server: "{{ nexo_ips.huatusco }}"
+zbxw_hostname: "{{ inventory_hostname }}"
+zbxw_metadata: "windows nexo-{{ group_names | first }}"

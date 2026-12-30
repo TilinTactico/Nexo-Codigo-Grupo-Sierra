@@ -1,0 +1,19 @@
+---
+# Llamada genérica a la API. Entradas: zbx_method, zbx_params. Salida: zbx_api_result
+- name: "API {{ zbx_method }}"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ zbx_web_port }}/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    headers:
+      Content-Type: "application/json-rpc"
+      Authorization: "Bearer {{ zbx_token }}"
+    body:
+      jsonrpc: "2.0"
+      method: "{{ zbx_method }}"
+      params: "{{ zbx_params }}"
+      id: 1
+    return_content: true
+  register: zbx_api_result
+  changed_when: zbx_method is search('create|update')
+  failed_when: zbx_api_result.json is defined and zbx_api_result.json.error is defined
