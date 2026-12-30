@@ -6,6 +6,7 @@ y una consulta pública de solo lectura.
 import html
 import os
 from contextlib import asynccontextmanager
+from urllib.parse import urlencode
 
 import psycopg
 from authlib.integrations.starlette_client import OAuth
@@ -166,13 +167,24 @@ async def callback(request: Request):
         "nombre": info.get("name"),
         "email": info.get("email"),
     }
+    # Keycloak lo pide al cerrar sesión para no mostrar una confirmación
+    request.session["id_token"] = token.get("id_token")
     return RedirectResponse("/")
 
 
 @app.get("/logout")
-def logout(request: Request):
+async def logout(request: Request):
+    id_token = request.session.get("id_token")
     request.session.clear()
-    return RedirectResponse("/")
+    # Cerrar también la sesión SSO; si no, /login vuelve a entrar sin pedir contraseña
+    metadata = await oauth.keycloak.load_server_metadata()
+    params = {
+        "client_id": os.environ["OIDC_CLIENT_ID"],
+        "post_logout_redirect_uri": f"{PUBLIC_URL}/",
+    }
+    if id_token:
+        params["id_token_hint"] = id_token
+    return RedirectResponse(f"{metadata['end_session_endpoint']}?{urlencode(params)}")
 
 
 @app.get("/api/lotes")

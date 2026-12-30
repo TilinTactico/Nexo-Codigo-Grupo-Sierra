@@ -1,0 +1,47 @@
+---
+- name: Leer la CA interna
+  ansible.builtin.slurp:
+    src: "{{ zsso_ca_dir }}/ca.crt"
+  delegate_to: "{{ zsso_idp_host }}"
+  register: zsso_ca
+
+- name: Guardar la CA interna en Huatusco
+  ansible.builtin.copy:
+    content: "{{ zsso_ca.content | b64decode }}"
+    dest: "/etc/ssl/zabbix/ca.crt"
+    mode: "0644"
+
+- name: Comprobar si el certificado actual ya lo firmó la CA
+  ansible.builtin.command: openssl verify -CAfile /etc/ssl/zabbix/ca.crt /etc/ssl/zabbix/zabbix.crt
+  register: zsso_verify
+  changed_when: false
+  failed_when: false
+
+- name: Firmar un certificado nuevo
+  when: zsso_verify.rc != 0
+  block:
+    - name: Generar la solicitud (la llave no sale de Huatusco)
+      ansible.builtin.command: >
+        openssl req -new -key /etc/ssl/zabbix/zabbix.key
+        -subj "/CN=monitor.{{ nexo_domain }}"
+        -addext "subjectAltName=DNS:monitor.{{ nexo_domain }}"
+      register: zsso_csr
+      changed_when: false
+
+    - name: Firmar con la CA interna en Xalapa
+      ansible.builtin.command:
+        cmd: >
+          openssl x509 -req -sha256 -days 825 -copy_extensions copy
+          -CA {{ zsso_ca_dir }}/ca.crt -CAkey {{ zsso_ca_dir }}/private/ca.key
+          -CAcreateserial
+        stdin: "{{ zsso_csr.stdout }}"
+      delegate_to: "{{ zsso_idp_host }}"
+      register: zsso_crt
+      changed_when: true
+
+    - name: Instalar el certificado firmado
+      ansible.builtin.copy:
+        content: "{{ zsso_crt.stdout }}\n"
+        dest: /etc/ssl/zabbix/zabbix.crt
+        mode: "0644"
+      notify: Recargar nginx de Zabbix

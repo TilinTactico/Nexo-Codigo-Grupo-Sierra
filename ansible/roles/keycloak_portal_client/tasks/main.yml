@@ -108,3 +108,30 @@
     - (kcp_secret_actual.stdout | from_json).value != kcp_secret
       or (kcp_found[0].redirectUris | default([]) | sort) != (kcp_redirects | sort)
   no_log: true
+
+# Direcciones a las que Keycloak puede regresar después de cerrar sesión
+- name: Leer los atributos del cliente
+  ansible.builtin.command:
+    argv: [docker, exec, "{{ kcp_container }}", /opt/keycloak/bin/kcadm.sh, get, clients,
+           -r, "{{ kcp_realm }}", -q, "clientId={{ kcp_client_id }}", --fields, "id,attributes(*)"]
+  register: kcp_attrs
+  changed_when: false
+
+- name: Registrar las redirecciones de cierre de sesión
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ kcp_container }}"
+      - /opt/keycloak/bin/kcadm.sh
+      - update
+      - "clients/{{ cliente.id }}"
+      - -r
+      - "{{ kcp_realm }}"
+      - -s
+      - 'attributes."post.logout.redirect.uris"={{ salidas }}'
+  vars:
+    cliente: "{{ (kcp_attrs.stdout | from_json) | first }}"
+    salidas: "{{ kcp_redirects | map('regex_replace', '/callback$', '/') | join('##') }}"
+  when: (cliente.attributes | default({})).get('post.logout.redirect.uris', '') != salidas
+  changed_when: true

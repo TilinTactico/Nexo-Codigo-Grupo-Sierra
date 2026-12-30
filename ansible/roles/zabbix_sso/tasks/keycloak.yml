@@ -1,0 +1,69 @@
+---
+- name: Autenticar kcadm
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - "{{ zsso_kc_container }}"
+      - sh
+      - -c
+      - >-
+        U="${KC_BOOTSTRAP_ADMIN_USERNAME:-$KEYCLOAK_ADMIN}";
+        P="${KC_BOOTSTRAP_ADMIN_PASSWORD:-$KEYCLOAK_ADMIN_PASSWORD}";
+        /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080
+        --realm master --user "$U" --password "$P"
+  delegate_to: "{{ zsso_idp_host }}"
+  changed_when: false
+  no_log: true
+
+- name: Consultar el cliente SAML
+  ansible.builtin.command: >
+    docker exec {{ zsso_kc_container }} /opt/keycloak/bin/kcadm.sh
+    get clients -r {{ zsso_realm }} -q clientId={{ zsso_entity_id }} --fields id
+  delegate_to: "{{ zsso_idp_host }}"
+  register: zsso_client
+  changed_when: false
+
+- name: Crear el cliente SAML si no existe
+  ansible.builtin.command:
+    cmd: >
+      docker exec -i {{ zsso_kc_container }} /opt/keycloak/bin/kcadm.sh
+      create clients -r {{ zsso_realm }} -f -
+    stdin: "{{ cliente | to_json }}"
+  delegate_to: "{{ zsso_idp_host }}"
+  when: zsso_client.stdout | from_json | length == 0
+  changed_when: true
+  vars:
+    cliente:
+      clientId: "{{ zsso_entity_id }}"
+      protocol: saml
+      enabled: true
+      frontchannelLogout: true
+      redirectUris: ["{{ zsso_url }}/*"]
+      # Sin el scope role_list: repite atributos y Zabbix rechaza la respuesta
+      defaultClientScopes: []
+      attributes:
+        saml.client.signature: "false"
+        saml.server.signature: "true"
+        saml.assertion.signature: "true"
+        saml.force.post.binding: "true"
+        saml_name_id_format: "username"
+        saml_force_name_id_format: "true"
+        saml_assertion_consumer_url_post: "{{ zsso_url }}/index_sso.php?acs"
+        saml_single_logout_service_url_redirect: "{{ zsso_url }}/index_sso.php?sls"
+      protocolMappers:
+        - name: username
+          protocol: saml
+          protocolMapper: saml-user-property-mapper
+          config:
+            user.attribute: username
+            attribute.name: username
+            attribute.nameformat: Basic
+
+- name: Leer las llaves del realm
+  ansible.builtin.command: >
+    docker exec {{ zsso_kc_container }} /opt/keycloak/bin/kcadm.sh
+    get keys -r {{ zsso_realm }}
+  delegate_to: "{{ zsso_idp_host }}"
+  register: zsso_keys
+  changed_when: false

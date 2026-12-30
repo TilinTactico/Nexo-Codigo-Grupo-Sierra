@@ -1,0 +1,39 @@
+
+     ✓ healthz 200
+     ✓ lote 200
+     ✓ trae eventos
+
+     checks.........................: 100.00% 5922 out of 5922
+     data_received..................: 1.3 MB  11 kB/s
+     data_sent......................: 171 kB  1.4 kB/s
+     http_req_blocked...............: avg=1.38ms   min=132ns   med=263ns    max=165.4ms  p(90)=425ns    p(95)=515ns   
+     http_req_connecting............: avg=694.85µs min=0s      med=0s       max=94.28ms  p(90)=0s       p(95)=0s      
+   ✓ http_req_duration..............: avg=70.06ms  min=59.73ms med=67.05ms  max=338.81ms p(90)=74.82ms  p(95)=82.41ms 
+       { expected_response:true }...: avg=70.06ms  min=59.73ms med=67.05ms  max=338.81ms p(90)=74.82ms  p(95)=82.41ms 
+   ✓ http_req_failed................: 0.00%   0 out of 3948
+     http_req_receiving.............: avg=536.89µs min=12.87µs med=341.94µs max=32.84ms  p(90)=757.38µs p(95)=1.32ms  
+     http_req_sending...............: avg=76.9µs   min=27.34µs med=68.63µs  max=563.64µs p(90)=120.26µs p(95)=145.08µs
+     http_req_tls_handshaking.......: avg=687.27µs min=0s      med=0s       max=80.78ms  p(90)=0s       p(95)=0s      
+     http_req_waiting...............: avg=69.44ms  min=59.32ms med=66.45ms  max=338.6ms  p(90)=73.78ms  p(95)=81.73ms 
+     http_reqs......................: 3948    32.649612/s
+     iteration_duration.............: avg=1.14s    min=1.12s   med=1.13s    max=1.42s    p(90)=1.15s    p(95)=1.19s   
+     iterations.....................: 1974    16.324806/s
+     vus............................: 1       min=1            max=40
+     vus_max........................: 40      min=40           max=40
+Unable to find image 'grafana/k6:0.55.0' locally
+0.55.0: Pulling from grafana/k6
+4f4fb700ef54: Pulling fs layer
+43c4264eed91: Pulling fs layer
+4f4136512d34: Pulling fs layer
+fbd3b2fcfaef: Pulling fs layer
+4f4fb700ef54: Already exists
+4f4fb700ef54: Pull complete
+4f4136512d34: Download complete
+b54215160454: Download complete
+43c4264eed91: Download complete
+4f4136512d34: Pull complete
+43c4264eed91: Pull complete
+fbd3b2fcfaef: Download complete
+fbd3b2fcfaef: Pull complete
+Digest: sha256:b24f418fc99a26dd57904c952c03bfaf79462be18508acc45aafa07ff68e7df2
+Status: Downloaded newer image for grafana/k6:0.55.0

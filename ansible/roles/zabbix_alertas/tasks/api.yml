@@ -1,0 +1,17 @@
+---
+- name: "API {{ metodo }}"
+  ansible.builtin.uri:
+    url: "{{ zal_api }}"
+    method: POST
+    body_format: json
+    headers:
+      Authorization: "Bearer {{ zal_login.json.result }}"
+    body:
+      jsonrpc: "2.0"
+      method: "{{ metodo }}"
+      params: "{{ parametros }}"
+      id: 1
+    return_content: true
+  register: zal_resp
+  changed_when: metodo is search('create|update')
+  failed_when: zal_resp.json.error is defined

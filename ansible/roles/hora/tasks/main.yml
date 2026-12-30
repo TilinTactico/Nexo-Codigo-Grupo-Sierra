@@ -1,0 +1,22 @@
+---
+# Sin hora sincronizada, los tokens OIDC/SAML se rechazan ("issued in the future")
+- name: Instalar systemd-timesyncd
+  ansible.builtin.apt:
+    name: systemd-timesyncd
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Habilitar e iniciar la sincronizacion de hora
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+
+- name: Esperar a que el reloj este sincronizado
+  ansible.builtin.command: timedatectl show --property=NTPSynchronized --value
+  register: hora_sync
+  until: hora_sync.stdout == "yes"
+  retries: 12
+  delay: 5
+  changed_when: false

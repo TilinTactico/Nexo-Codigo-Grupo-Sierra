@@ -1,0 +1,12 @@
+---
+zsso_idp_host: "{{ groups['xalapa'] | first }}"
+zsso_kc_container: "nexo-keycloak"
+zsso_realm: "sierraverde"
+zsso_entity_id: "zabbix"
+zsso_url: "https://monitor.{{ nexo_domain }}"
+zsso_idp_url: "https://sso.{{ nexo_domain }}/realms/{{ zsso_realm }}"
+zsso_ca_dir: "/etc/ssl/sierraverde"
+# Solo los administradores del catálogo entran a Zabbix
+zsso_usuarios: >-
+  {{ nexo_usuarios | selectattr('rol', 'equalto', 'admin')
+     | selectattr('estado', 'equalto', 'activo') | list }}

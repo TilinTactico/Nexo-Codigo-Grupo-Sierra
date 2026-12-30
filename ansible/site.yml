@@ -1,4 +1,11 @@
 ---
+- name: Sincronizacion de hora (Linux local)
+  hosts: xalapa:coatepec:huatusco
+  become: true
+  roles:
+    - role: hora
+      tags: [hora]
+
 - name: Rutas estaticas LAN hacia Azure (via Huatusco)
   hosts: xalapa:coatepec
   become: true
@@ -44,6 +51,12 @@
     - role: zabbix_agent
       tags: [zabbix_agent, monitoreo]
 
+- name: Aprovisionamiento Sede Cordoba (Windows)
+  hosts: cordoba
+  roles:
+    - role: windows_base
+      tags: [windows, cordoba]
+
 - name: Agente de monitoreo Zabbix (Windows)
   hosts: cordoba
   roles:
@@ -56,3 +69,17 @@
   roles:
     - role: keycloak_portal_client
       tags: [keycloak_clientes, sso]
+
+- name: SSO de Zabbix con Keycloak (SAML)
+  hosts: huatusco
+  become: true
+  roles:
+    - role: zabbix_sso
+      tags: [sso, zabbix_sso]
+
+- name: Alertas de Zabbix por correo
+  hosts: huatusco
+  become: true
+  roles:
+    - role: zabbix_alertas
+      tags: [alertas, zabbix_alertas]

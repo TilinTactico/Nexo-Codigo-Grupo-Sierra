@@ -1,0 +1,59 @@
+---
+- name: Usar el DNS de Xalapa en todos los adaptadores
+  ansible.windows.win_dns_client:
+    adapter_names: "*"
+    dns_servers:
+      - "{{ nexo_ips.xalapa }}"
+
+- name: Rutas persistentes hacia Azure y WireGuard vía Huatusco
+  ansible.windows.win_route:
+    destination: "{{ item }}"
+    gateway: "{{ nexo_ips.huatusco }}"
+    state: present
+  loop: "{{ win_rutas_azure }}"
+
+- name: Leer la CA interna desde Xalapa
+  ansible.builtin.slurp:
+    src: "{{ win_ca_src_path }}"
+  delegate_to: "{{ win_ca_src_host }}"
+  become: true
+  become_method: ansible.builtin.sudo
+  register: win_ca
+
+- name: Copiar la CA interna al nodo
+  ansible.windows.win_copy:
+    content: "{{ win_ca.content | b64decode }}"
+    dest: 'C:\Windows\Temp\sierraverde-ca.crt'
+
+- name: Confiar en la CA interna
+  ansible.windows.win_certificate_store:
+    path: 'C:\Windows\Temp\sierraverde-ca.crt'
+    store_location: LocalMachine
+    store_name: Root
+    state: present
+
+# La credencial y las unidades son por usuario: requieren una sesión interactiva (become)
+- name: Conectar el NAS de Coatepec para el usuario de Windows
+  become: true
+  become_method: ansible.builtin.runas
+  become_user: "{{ ansible_user }}"
+  vars:
+    ansible_become_password: "{{ ansible_password }}"
+  block:
+    - name: Guardar la credencial SMB
+      ansible.windows.win_credential:
+        name: "{{ win_nas_host }}"
+        type: domain_password
+        username: "{{ win_nas_usuario }}"
+        secret: "{{ vault_user_passwords[win_nas_usuario] }}"
+        persistence: local
+        update_secret: on_create
+        state: present
+      no_log: true
+
+    - name: Montar las unidades de red
+      ansible.windows.win_mapped_drive:
+        letter: "{{ item.letra }}"
+        path: '\\{{ win_nas_host }}\{{ item.recurso }}'
+        state: present
+      loop: "{{ win_nas_unidades }}"

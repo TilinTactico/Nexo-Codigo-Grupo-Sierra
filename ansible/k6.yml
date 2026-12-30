@@ -1,0 +1,134 @@
+---
+# Prueba de carga (U2) contra la URL pública del portal, midiendo en Zabbix.
+# Ejecutar:  ansible-playbook k6.yml
+# Con certificado real de Let's Encrypt:  -e k6_staging=false
+- name: Escenario web del portal en Zabbix (latencia)
+  hosts: huatusco
+  become: true
+  vars:
+    api: "http://127.0.0.1:8081/api_jsonrpc.php"
+    portal_url: "https://{{ hostvars['az-portal01'].ansible_host }}"
+    escenario: "Portal de trazabilidad"
+  tasks:
+    - name: Iniciar sesión en la API
+      ansible.builtin.uri:
+        url: "{{ api }}"
+        method: POST
+        body_format: json
+        body:
+          jsonrpc: "2.0"
+          method: user.login
+          params: { username: Admin, password: "{{ vault_zabbix_admin_password }}" }
+          id: 1
+        return_content: true
+      register: login
+      failed_when: login.json.result is not defined
+      no_log: true
+
+    - name: Consultar el host del portal
+      ansible.builtin.uri:
+        url: "{{ api }}"
+        method: POST
+        body_format: json
+        headers: { Authorization: "Bearer {{ login.json.result }}" }
+        body:
+          jsonrpc: "2.0"
+          method: host.get
+          params: { filter: { host: [az-portal01] }, selectHttpTests: extend }
+          id: 1
+        return_content: true
+      register: host
+      no_log: true
+
+    - name: Comprobar que el portal está registrado en Zabbix
+      ansible.builtin.assert:
+        that: host.json.result | length == 1
+        fail_msg: "az-portal01 no aparece en Zabbix: revisa su agente y el túnel"
+
+    - name: Consultar escenarios web del host
+      ansible.builtin.uri:
+        url: "{{ api }}"
+        method: POST
+        body_format: json
+        headers: { Authorization: "Bearer {{ login.json.result }}" }
+        body:
+          jsonrpc: "2.0"
+          method: httptest.get
+          params: { hostids: "{{ host.json.result[0].hostid }}", filter: { name: ["{{ escenario }}"] } }
+          id: 1
+        return_content: true
+      register: existente
+      no_log: true
+
+    - name: Crear el escenario web
+      ansible.builtin.uri:
+        url: "{{ api }}"
+        method: POST
+        body_format: json
+        headers: { Authorization: "Bearer {{ login.json.result }}" }
+        body:
+          jsonrpc: "2.0"
+          method: httptest.create
+          params:
+            name: "{{ escenario }}"
+            hostid: "{{ host.json.result[0].hostid }}"
+            delay: "10s"
+            steps:
+              - { name: healthz, url: "{{ portal_url }}/healthz", status_codes: "200", "no": 1 }
+              - { name: lote, url: "{{ portal_url }}/publico/lotes/DEMO-001", status_codes: "200", "no": 2 }
+          id: 1
+        return_content: true
+      register: creado
+      when: existente.json.result | length == 0
+      changed_when: true
+      failed_when: creado.json.error is defined
+      no_log: true
+
+- name: Prueba de carga con k6 (contenedor efímero en Huatusco)
+  hosts: huatusco
+  become: true
+  vars:
+    k6_staging: true
+  tasks:
+    - name: Ejecutar k6
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - -i
+          - -e
+          - "BASE_URL=https://{{ hostvars['az-portal01'].ansible_host }}"
+          - -e
+          - "K6_INSECURE_SKIP_TLS_VERIFY={{ k6_staging | bool | lower }}"
+          - grafana/k6:0.55.0
+          - run
+          - --quiet
+          - "-"
+        stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../k6/prueba_carga.js') }}"
+      register: k6
+      changed_when: false
+      # 99 = la prueba corrió, pero no cumplió algún umbral
+      failed_when: k6.rc not in [0, 99]
+
+    - name: Crear la carpeta de resultados
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../k6/resultados"
+        state: directory
+      delegate_to: localhost
+      become: false
+
+    - name: Guardar el resumen como evidencia
+      ansible.builtin.copy:
+        content: "{{ k6.stdout }}\n{{ k6.stderr }}\n"
+        dest: "{{ playbook_dir }}/../k6/resultados/k6-{{ now(utc=true, fmt='%Y%m%d-%H%M%S') }}.txt"
+      delegate_to: localhost
+      become: false
+
+    - name: Mostrar el resumen
+      ansible.builtin.debug:
+        msg: "{{ k6.stdout_lines }}"
+
+    - name: Indicar el resultado de los umbrales
+      ansible.builtin.debug:
+        msg: "{{ 'Umbrales cumplidos' if k6.rc == 0 else 'NO se cumplieron los umbrales: revisa el resumen' }}"

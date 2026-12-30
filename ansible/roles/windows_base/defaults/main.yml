@@ -1,0 +1,11 @@
+---
+win_nas_usuario: "turibe"
+win_nas_host: "nas.{{ nexo_domain }}"
+win_nas_unidades:
+  - { letra: "Z", recurso: "compartido" }
+  - { letra: "Y", recurso: "campo" }
+win_rutas_azure:
+  - "10.10.100.0/24"
+  - "10.10.200.0/24"
+win_ca_src_path: "/etc/ssl/sierraverde/ca.crt"
+win_ca_src_host: "{{ groups['xalapa'] | first }}"
