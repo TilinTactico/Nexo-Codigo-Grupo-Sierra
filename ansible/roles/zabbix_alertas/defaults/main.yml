@@ -1,0 +1,9 @@
+---
+zal_api: "http://127.0.0.1:8081/api_jsonrpc.php"
+zal_usuario: "preyes"
+zal_correo: "{{ zal_usuario }}@{{ nexo_domain }}"
+zal_remitente: "zabbix@{{ nexo_domain }}"
+# IP y no nombre: el contenedor de Zabbix no usa el DNS de Xalapa
+zal_smtp_server: "{{ nexo_ips.coatepec }}"
+zal_medio: "NEXO Correo"
+zal_accion: "NEXO alertas por correo"

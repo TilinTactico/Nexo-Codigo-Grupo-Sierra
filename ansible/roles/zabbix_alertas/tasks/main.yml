@@ -1,0 +1,122 @@
+---
+- name: Iniciar sesión en la API
+  ansible.builtin.uri:
+    url: "{{ zal_api }}"
+    method: POST
+    body_format: json
+    body:
+      jsonrpc: "2.0"
+      method: user.login
+      params: { username: Admin, password: "{{ vault_zabbix_admin_password }}" }
+      id: 1
+    return_content: true
+  register: zal_login
+  failed_when: zal_login.json.result is not defined
+  no_log: true
+
+# ── Medio de envío ──
+- name: Consultar el medio de correo
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: mediatype.get
+    parametros: { output: [mediatypeid], filter: { name: ["{{ zal_medio }}"] } }
+
+- name: Crear el medio de correo
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: mediatype.create
+    parametros:
+      name: "{{ zal_medio }}"
+      type: 0
+      status: 0
+      smtp_server: "{{ zal_smtp_server }}"
+      smtp_port: 25
+      smtp_helo: "{{ nexo_domain }}"
+      smtp_email: "{{ zal_remitente }}"
+      message_templates:
+        - eventsource: 0
+          recovery: 0
+          subject: "Problema: {EVENT.NAME}"
+          message: "Host: {HOST.NAME}\nSeveridad: {EVENT.SEVERITY}\nInicio: {EVENT.DATE} {EVENT.TIME}"
+        - eventsource: 0
+          recovery: 1
+          subject: "Resuelto: {EVENT.NAME}"
+          message: "Host: {HOST.NAME}\nResuelto: {EVENT.RECOVERY.DATE} {EVENT.RECOVERY.TIME}"
+  when: zal_resp.json.result | length == 0
+
+- name: Releer el medio de correo
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: mediatype.get
+    parametros: { output: [mediatypeid, status], filter: { name: ["{{ zal_medio }}"] } }
+
+- name: Guardar el ID del medio
+  ansible.builtin.set_fact:
+    zal_medio_id: "{{ zal_resp.json.result[0].mediatypeid }}"
+    zal_estado_medio: "{{ zal_resp.json.result[0].status }}"
+
+- name: Asegurar que el medio de correo esté habilitado
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: mediatype.update
+    parametros: { mediatypeid: "{{ zal_medio_id }}", status: 0 }
+  when: zal_estado_medio | int != 0
+
+# ── Destinatario ──
+- name: Consultar al destinatario
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: user.get
+    parametros:
+      output: [userid]
+      selectMedias: [mediatypeid, sendto]
+      filter: { username: ["{{ zal_usuario }}"] }
+
+- name: Comprobar que el usuario existe en Zabbix
+  ansible.builtin.assert:
+    that: zal_resp.json.result | length == 1
+    fail_msg: "{{ zal_usuario }} no existe en Zabbix: ejecuta primero --tags zabbix_sso"
+
+- name: Guardar datos del destinatario
+  ansible.builtin.set_fact:
+    zal_usuario_id: "{{ zal_resp.json.result[0].userid }}"
+    zal_medios: "{{ zal_resp.json.result[0].medias }}"
+
+- name: Asignarle el correo
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: user.update
+    parametros:
+      userid: "{{ zal_usuario_id }}"
+      medias:
+        - mediatypeid: "{{ zal_medio_id }}"
+          sendto: ["{{ zal_correo }}"]
+  when: zal_medios | selectattr('mediatypeid', 'equalto', zal_medio_id) | list | length == 0
+
+# ── Acción: avisa desde severidad Warning y también al resolverse ──
+- name: Consultar la acción
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: action.get
+    parametros: { output: [actionid], filter: { name: ["{{ zal_accion }}"] } }
+
+- name: Crear la acción de alertas
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: action.create
+    parametros:
+      name: "{{ zal_accion }}"
+      eventsource: 0
+      esc_period: "1h"
+      filter:
+        evaltype: 0
+        conditions:
+          - { conditiontype: 4, operator: 5, value: "2" }
+      operations:
+        - operationtype: 0
+          opmessage: { default_msg: 1, mediatypeid: "{{ zal_medio_id }}" }
+          opmessage_usr: [{ userid: "{{ zal_usuario_id }}" }]
+      recovery_operations:
+        - operationtype: 11
+          opmessage: { default_msg: 1 }
+  when: zal_resp.json.result | length == 0

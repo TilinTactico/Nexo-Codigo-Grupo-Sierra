@@ -76,3 +76,10 @@
   roles:
     - role: zabbix_sso
       tags: [sso, zabbix_sso]
+
+- name: Alertas de Zabbix por correo
+  hosts: huatusco
+  become: true
+  roles:
+    - role: zabbix_alertas
+      tags: [alertas, zabbix_alertas]
