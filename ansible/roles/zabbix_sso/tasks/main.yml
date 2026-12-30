@@ -1,0 +1,9 @@
+---
+- name: Certificado de Zabbix firmado por la CA interna
+  ansible.builtin.import_tasks: certificado.yml
+
+- name: Cliente SAML en Keycloak
+  ansible.builtin.import_tasks: keycloak.yml
+
+- name: SAML en Zabbix
+  ansible.builtin.import_tasks: zabbix.yml

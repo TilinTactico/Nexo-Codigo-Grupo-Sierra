@@ -1,0 +1,17 @@
+---
+- name: "API {{ metodo }}"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8081/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    headers:
+      Authorization: "Bearer {{ zsso_login.json.result }}"
+    body:
+      jsonrpc: "2.0"
+      method: "{{ metodo }}"
+      params: "{{ parametros }}"
+      id: 1
+    return_content: true
+  register: zsso_resp
+  changed_when: true
+  failed_when: zsso_resp.json.error is defined

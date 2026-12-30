@@ -62,3 +62,10 @@
   roles:
     - role: keycloak_portal_client
       tags: [keycloak_clientes, sso]
+
+- name: SSO de Zabbix con Keycloak (SAML)
+  hosts: huatusco
+  become: true
+  roles:
+    - role: zabbix_sso
+      tags: [sso, zabbix_sso]

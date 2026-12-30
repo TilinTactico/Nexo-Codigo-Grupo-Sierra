@@ -1,0 +1,116 @@
+---
+- name: Crear directorio SSO
+  ansible.builtin.file:
+    path: /opt/zabbix/sso
+    state: directory
+    mode: "0755"
+
+- name: Instalar el certificado del proveedor de identidad
+  ansible.builtin.copy:
+    content: |
+      -----BEGIN CERTIFICATE-----
+      {{ (llaves['keys'] | selectattr('kid', 'equalto', llaves.active.RS256) | first).certificate }}
+      -----END CERTIFICATE-----
+    dest: /opt/zabbix/sso/idp.crt
+    mode: "0644"
+  vars:
+    llaves: "{{ zsso_keys.stdout | from_json }}"
+  register: zsso_idp_crt
+
+# Compose lee este archivo junto con docker-compose.yml
+- name: Configurar el frontend para SAML
+  ansible.builtin.copy:
+    content: |
+      services:
+        zbx-web:
+          environment:
+            ZBX_SSO_SETTINGS: "{'baseurl': '{{ zsso_url }}', 'use_proxy_headers': true}"
+          volumes:
+            - ./sso/idp.crt:/etc/zabbix/web/certs/idp.crt:ro
+    dest: /opt/zabbix/docker-compose.override.yml
+    mode: "0644"
+
+- name: Aplicar en el contenedor web
+  ansible.builtin.command:
+    cmd: docker compose up -d zbx-web
+    chdir: /opt/zabbix
+  register: zsso_compose
+  changed_when: "'Started' in zsso_compose.stderr or 'Recreated' in zsso_compose.stderr"
+
+- name: Iniciar sesión en la API
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8081/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    body:
+      jsonrpc: "2.0"
+      method: user.login
+      params:
+        username: Admin
+        password: "{{ vault_zabbix_admin_password }}"
+      id: 1
+    return_content: true
+  register: zsso_login
+  until: zsso_login.json.result is defined
+  retries: 20
+  delay: 5
+  no_log: true
+
+- name: Consultar el directorio SAML, grupo y usuarios
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8081/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    headers:
+      Authorization: "Bearer {{ zsso_login.json.result }}"
+    body:
+      jsonrpc: "2.0"
+      method: "{{ item.method }}"
+      params: "{{ item.params }}"
+      id: 1
+    return_content: true
+  loop:
+    - { method: userdirectory.get, params: { filter: { idp_type: 2 } } }
+    - { method: usergroup.get, params: { filter: { name: "Zabbix administrators" } } }
+    - { method: user.get, params: { output: [username] } }
+    - { method: authentication.get, params: { output: [saml_auth_enabled] } }
+  register: zsso_estado
+  no_log: true
+
+- name: Crear la configuración SAML
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: userdirectory.create
+    parametros:
+      idp_type: 2
+      idp_entityid: "{{ zsso_idp_url }}"
+      sso_url: "{{ zsso_idp_url }}/protocol/saml"
+      slo_url: "{{ zsso_idp_url }}/protocol/saml"
+      sp_entityid: "{{ zsso_entity_id }}"
+      username_attribute: username
+      sign_assertions: 1
+  when: zsso_estado.results[0].json.result | length == 0
+
+- name: Activar SAML
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: authentication.update
+    parametros:
+      saml_auth_enabled: 1
+  when: zsso_estado.results[3].json.result.saml_auth_enabled | int != 1
+
+- name: Crear los usuarios administradores
+  ansible.builtin.include_tasks: api.yml
+  vars:
+    metodo: user.create
+    parametros:
+      username: "{{ usuario.uid }}"
+      roleid: "3"
+      usrgrps: [{ usrgrpid: "{{ zsso_estado.results[1].json.result[0].usrgrpid }}" }]
+      # Contraseña aleatoria que nadie usa: el acceso es por SSO
+      passwd: "{{ lookup('ansible.builtin.password', '/dev/null', length=32) }}"
+  loop: "{{ zsso_usuarios }}"
+  loop_control:
+    loop_var: usuario
+    label: "{{ usuario.uid }}"
+  when: usuario.uid not in (zsso_estado.results[2].json.result | map(attribute='username'))
