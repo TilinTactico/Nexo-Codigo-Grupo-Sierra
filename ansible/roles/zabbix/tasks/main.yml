@@ -179,7 +179,3 @@
 - name: Acciones de autorregistro de agentes
   ansible.builtin.include_tasks: autoregistro.yml
   tags: [autoregistro]
-
-- name: Acciones de autorregistro de agentes
-  ansible.builtin.include_tasks: autoregistro.yml
-  tags: [autoregistro]

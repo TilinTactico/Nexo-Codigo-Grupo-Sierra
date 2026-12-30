@@ -20,8 +20,3 @@ zbx_mem_web: "256m"
 zbx_autoreg_actions:
   - { name: "NEXO autoregistro Linux",   metadata: "linux",   group: "NEXO Linux",   template: "Linux by Zabbix agent" }
   - { name: "NEXO autoregistro Windows", metadata: "windows", group: "NEXO Windows", template: "Windows by Zabbix agent" }
-
-# ── Autorregistro de agentes ──
-zbx_autoreg_actions:
-  - { name: "NEXO autoregistro Linux",   metadata: "linux",   group: "NEXO Linux",   template: "Linux by Zabbix agent" }
-  - { name: "NEXO autoregistro Windows", metadata: "windows", group: "NEXO Windows", template: "Windows by Zabbix agent" }
