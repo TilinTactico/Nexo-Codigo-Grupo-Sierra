@@ -47,6 +47,7 @@
         username: "{{ win_nas_usuario }}"
         secret: "{{ vault_user_passwords[win_nas_usuario] }}"
         persistence: local
+        update_secret: on_create
         state: present
       no_log: true
 
