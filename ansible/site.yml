@@ -44,6 +44,12 @@
     - role: zabbix_agent
       tags: [zabbix_agent, monitoreo]
 
+- name: Aprovisionamiento Sede Cordoba (Windows)
+  hosts: cordoba
+  roles:
+    - role: windows_base
+      tags: [windows, cordoba]
+
 - name: Agente de monitoreo Zabbix (Windows)
   hosts: cordoba
   roles:
