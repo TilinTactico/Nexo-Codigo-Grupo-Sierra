@@ -7,6 +7,7 @@ apt-get update -y
 apt-get install -y \
   ansible \
   git \
+  make \
   curl \
   dnsutils \
   ldap-utils \

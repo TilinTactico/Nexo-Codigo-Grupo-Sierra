@@ -80,9 +80,14 @@ nexo-como-codigo/
 
 ## Uso rápido
 
+Requiere `.vault_pass` en la raíz, `.env` con las credenciales de Azure y una llave SSH en `~/.ssh/id_ed25519_azure`.
+
 ```bash
 make check-host
-make up ENV=dev-a
-make provision
-make destroy ENV=dev-a
+make all ENV=dev-c                        # crear y configurar todo
+make verify ENV=dev-c
+make k6 ENV=dev-c
+make destroy ENV=dev-c                    # borra también los datos y respaldos en Azure
 ```
+
+En la demo: `make all ENV=demo ACME_STAGING=false`.
