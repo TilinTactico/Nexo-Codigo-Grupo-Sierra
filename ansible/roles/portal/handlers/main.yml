@@ -4,3 +4,13 @@
   args:
     chdir: "{{ portal_base_dir }}"
   changed_when: true
+
+# Reinicio y no recarga: el archivo montado cambia de inodo al reescribirse
+- name: Reiniciar Caddy
+  ansible.builtin.command: docker restart nexo-portal-caddy
+  register: portal_caddy_restart
+  changed_when: portal_caddy_restart.rc == 0
+  # En el primer despliegue el contenedor aún no existe: compose lo crea después
+  failed_when:
+    - portal_caddy_restart.rc != 0
+    - "'No such container' not in portal_caddy_restart.stderr"
