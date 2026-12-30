@@ -1,4 +1,11 @@
 ---
+- name: Sincronizacion de hora (Linux local)
+  hosts: xalapa:coatepec:huatusco
+  become: true
+  roles:
+    - role: hora
+      tags: [hora]
+
 - name: Rutas estaticas LAN hacia Azure (via Huatusco)
   hosts: xalapa:coatepec
   become: true
