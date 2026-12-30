@@ -1,0 +1,22 @@
+---
+- name: Instalar Zabbix Agent (paquete oficial de Debian 13, rama 7.0)
+  ansible.builtin.apt:
+    name: zabbix-agent
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Configurar Zabbix Agent (modo activo con autorregistro)
+  ansible.builtin.template:
+    src: zabbix_agentd.conf.j2
+    dest: /etc/zabbix/zabbix_agentd.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar zabbix-agent
+
+- name: Habilitar e iniciar zabbix-agent
+  ansible.builtin.systemd_service:
+    name: zabbix-agent
+    enabled: true
+    state: started

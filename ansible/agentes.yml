@@ -1,0 +1,21 @@
+---
+# Agentes Zabbix. Se autorregistran en hua-mon01 (10.10.40.10:10051).
+# Ejecutar sedes locales:  ansible-playbook agentes.yml --limit 'xalapa:coatepec:cordoba'
+# Ejecutar Azure (requiere el túnel arriba):  ansible-playbook agentes.yml --tags azure
+- name: Agentes Zabbix en Linux (sedes locales)
+  hosts: xalapa:coatepec
+  become: true
+  roles:
+    - zabbix_agent
+
+- name: Agente Zabbix en Windows (Córdoba)
+  hosts: cordoba
+  roles:
+    - zabbix_agent_win
+
+- name: Agente Zabbix en Azure (por el túnel WireGuard)
+  hosts: azure
+  become: true
+  tags: [azure, never]
+  roles:
+    - zabbix_agent

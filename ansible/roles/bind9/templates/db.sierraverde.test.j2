@@ -24,6 +24,9 @@ webmail     IN      A       {{ nexo_ips.coatepec }}
 nas         IN      A       {{ nexo_ips.coatepec }}
 zabbix      IN      A       {{ nexo_ips.huatusco }}
 portal      IN      A       {{ nexo_ips.azure_portal }}
+portal-int  IN      A       {{ nexo_ips.azure_portal }}
+monitor     IN      A       {{ nexo_ips.huatusco }}
+win         IN      A       {{ nexo_ips.cordoba }}
 
 ; Correo (MX + SPF + DMARC + DKIM condicional)
 @           IN      MX 10   mail.{{ nexo_domain }}.

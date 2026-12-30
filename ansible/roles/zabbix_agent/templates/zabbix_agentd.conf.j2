@@ -1,0 +1,10 @@
+# Gestionado por Ansible (roles/zabbix_agent). No editar a mano.
+PidFile=/run/zabbix/zabbix_agentd.pid
+LogType=file
+LogFile=/var/log/zabbix-agent/zabbix_agentd.log
+LogFileSize=0
+Server={{ zbxa_server }}
+ServerActive={{ zbxa_server }}
+Hostname={{ zbxa_hostname }}
+HostMetadata={{ zbxa_metadata }}
+Include=/etc/zabbix/zabbix_agentd.conf.d/*.conf

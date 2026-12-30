@@ -1,0 +1,23 @@
+# Gestionado por Ansible (roles/zabbix). No editar a mano.
+server {
+    listen 80;
+    server_name {{ zbx_hostname }};
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name {{ zbx_hostname }};
+
+    ssl_certificate     {{ zbx_cert_dir }}/zabbix.crt;
+    ssl_certificate_key {{ zbx_cert_dir }}/zabbix.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    location / {
+        proxy_pass http://127.0.0.1:{{ zbx_web_port }};
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

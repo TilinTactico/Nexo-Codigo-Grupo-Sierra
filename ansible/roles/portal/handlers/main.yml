@@ -1,0 +1,6 @@
+---
+- name: Reconstruir imagen del portal
+  ansible.builtin.command: docker compose build portal
+  args:
+    chdir: "{{ portal_base_dir }}"
+  changed_when: true

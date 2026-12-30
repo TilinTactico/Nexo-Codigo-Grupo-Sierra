@@ -1,0 +1,21 @@
+---
+portal_base_dir: "/opt/portal"
+portal_fqdn: "{{ ansible_host }}"          # FQDN público de la sandbox (cloudapp.azure.com)
+portal_image: "nexo-portal:1.0"
+portal_pg_image: "postgres:16-alpine"
+portal_caddy_image: "caddy:2.8.4-alpine"
+portal_db_name: "portal"
+portal_db_user: "portal"
+portal_db_bind_ip: "{{ nexo_ips.azure_portal }}"   # 10.10.100.10: solo accesible por el túnel
+portal_oidc_issuer: "https://sso.{{ nexo_domain }}/realms/sierraverde"
+portal_oidc_client_id: "portal"
+portal_keycloak_ip: "{{ nexo_ips.xalapa }}"        # 10.10.10.10, vía WireGuard
+portal_ca_src_host: "xal-id01"
+portal_ca_src_path: "/etc/ssl/sierraverde/ca.crt"
+# Let's Encrypt tiene límite de certificados duplicados por semana.
+# true = CA de pruebas (certificado no confiable por navegadores). Poner false en la demo:
+#   ansible-playbook portal.yml -e portal_acme_staging=false
+portal_acme_staging: true
+portal_mem_db: "256m"
+portal_mem_app: "384m"
+portal_mem_caddy: "128m"

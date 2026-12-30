@@ -1,0 +1,8 @@
+---
+# Zabbix 7.0 (Server + Frontend + PostgreSQL) en hua-mon01.
+# Ejecutar:  ansible-playbook zabbix.yml
+- name: Zabbix en hua-mon01
+  hosts: huatusco
+  become: true
+  roles:
+    - zabbix

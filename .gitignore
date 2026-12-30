@@ -52,3 +52,4 @@ Thumbs.db
 .idea/
 *.swp
 *~
+ansible/group_vars/all/azure_blob.yml

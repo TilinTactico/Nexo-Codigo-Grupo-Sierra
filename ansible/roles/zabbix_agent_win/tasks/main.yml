@@ -1,0 +1,22 @@
+---
+- name: Descargar instalador MSI del Zabbix Agent
+  ansible.windows.win_get_url:
+    url: "{{ zbxw_msi_url }}"
+    dest: "{{ zbxw_msi_path }}"
+
+- name: Instalar Zabbix Agent (modo activo con autorregistro)
+  ansible.windows.win_package:
+    path: "{{ zbxw_msi_path }}"
+    state: present
+    creates_path: 'C:\Program Files\Zabbix Agent\zabbix_agentd.exe'
+    arguments: >-
+      SERVER={{ zbxw_server }}
+      SERVERACTIVE={{ zbxw_server }}
+      HOSTNAME={{ zbxw_hostname }}
+      HOSTMETADATA="{{ zbxw_metadata }}"
+
+- name: Servicio Zabbix Agent habilitado e iniciado
+  ansible.windows.win_service:
+    name: "Zabbix Agent"
+    start_mode: auto
+    state: started

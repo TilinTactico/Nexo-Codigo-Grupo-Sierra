@@ -7,4 +7,4 @@ bind_trusted_networks:
   - "127.0.0.1"
   - "10.10.0.0/16"
 
-bind_zone_serial: 2026122201
+bind_zone_serial: 2026122901

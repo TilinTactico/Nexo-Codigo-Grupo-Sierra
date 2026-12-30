@@ -1,0 +1,181 @@
+---
+- name: Instalar Nginx y OpenSSL
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - openssl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Crear directorios de despliegue de Zabbix
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ zbx_base_dir }}", mode: "0755" }
+    - { path: "{{ zbx_cert_dir }}", mode: "0750" }
+
+- name: Desplegar archivo de variables sensibles .env para Zabbix
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ zbx_base_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Desplegar definicion de contenedores docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ zbx_base_dir }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Levantar stack de Zabbix con Docker Compose
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ zbx_base_dir }}"
+  register: zbx_compose
+  changed_when: >
+    'Started' in zbx_compose.stderr
+    or 'Created' in zbx_compose.stderr
+    or 'Recreated' in zbx_compose.stderr
+
+# Certificado autofirmado TEMPORAL. Reemplazar por uno firmado por la CA interna
+# (roles/pki en xal-id01) cuando se coordine con el Integrante A.
+- name: Generar certificado TLS autofirmado temporal para {{ zbx_hostname }}
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -newkey rsa:2048 -days 825
+    -subj "/CN={{ zbx_hostname }}"
+    -addext "subjectAltName=DNS:{{ zbx_hostname }}"
+    -keyout {{ zbx_cert_dir }}/zabbix.key
+    -out {{ zbx_cert_dir }}/zabbix.crt
+  args:
+    creates: "{{ zbx_cert_dir }}/zabbix.crt"
+  notify: Validar y recargar nginx
+
+- name: Permisos de la llave privada TLS
+  ansible.builtin.file:
+    path: "{{ zbx_cert_dir }}/zabbix.key"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Eliminar sitio default de Nginx
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Validar y recargar nginx
+
+- name: Desplegar proxy inverso TLS para Zabbix
+  ansible.builtin.template:
+    src: nginx-zabbix.conf.j2
+    dest: "/etc/nginx/sites-available/{{ zbx_hostname }}"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Validar y recargar nginx
+
+- name: Habilitar sitio {{ zbx_hostname }} en Nginx
+  ansible.builtin.file:
+    src: "/etc/nginx/sites-available/{{ zbx_hostname }}"
+    dest: "/etc/nginx/sites-enabled/{{ zbx_hostname }}"
+    state: link
+  notify: Validar y recargar nginx
+
+- name: Habilitar e iniciar Nginx
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started
+
+- name: Esperar a que la API de Zabbix responda
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ zbx_web_port }}/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    headers:
+      Content-Type: "application/json-rpc"
+    body:
+      jsonrpc: "2.0"
+      method: "apiinfo.version"
+      params: {}
+      id: 1
+    return_content: true
+  register: zbx_api
+  retries: 40
+  delay: 5
+  until: zbx_api.status == 200 and zbx_api.json.result is defined
+  changed_when: false
+
+# ── Contraseña del administrador (por defecto Admin/zabbix) ──
+- name: Probar inicio de sesion con la contraseña definitiva
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ zbx_web_port }}/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    headers:
+      Content-Type: "application/json-rpc"
+    body:
+      jsonrpc: "2.0"
+      method: "user.login"
+      params:
+        username: "{{ zbx_admin_user }}"
+        password: "{{ vault_zabbix_admin_password }}"
+      id: 1
+    return_content: true
+  register: zbx_login_new
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Iniciar sesion con la contraseña por defecto
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ zbx_web_port }}/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    headers:
+      Content-Type: "application/json-rpc"
+    body:
+      jsonrpc: "2.0"
+      method: "user.login"
+      params:
+        username: "{{ zbx_admin_user }}"
+        password: "zabbix"
+      id: 1
+    return_content: true
+  register: zbx_login_default
+  when: zbx_login_new.json.result is not defined
+  changed_when: false
+  no_log: true
+
+- name: Cambiar la contraseña del administrador
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ zbx_web_port }}/api_jsonrpc.php"
+    method: POST
+    body_format: json
+    headers:
+      Content-Type: "application/json-rpc"
+      Authorization: "Bearer {{ zbx_login_default.json.result }}"
+    body:
+      jsonrpc: "2.0"
+      method: "user.update"
+      params:
+        userid: "1"
+        passwd: "{{ vault_zabbix_admin_password }}"
+        current_passwd: "zabbix"
+      id: 2
+    return_content: true
+  register: zbx_pwd_update
+  when: zbx_login_new.json.result is not defined
+  failed_when: zbx_pwd_update.json.error is defined
+  no_log: true
+
+- name: Acciones de autorregistro de agentes
+  ansible.builtin.include_tasks: autoregistro.yml
+  tags: [autoregistro]

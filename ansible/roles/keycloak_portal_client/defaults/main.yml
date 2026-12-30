@@ -1,0 +1,10 @@
+---
+kcp_container: "nexo-keycloak"
+kcp_realm: "sierraverde"
+kcp_client_id: "portal"
+kcp_secret: "{{ vault_portal_oidc_secret }}"
+kcp_redirects:
+  - "https://nexo-dev-a.northcentralus.cloudapp.azure.com/callback"
+  - "https://nexo-dev-b.northcentralus.cloudapp.azure.com/callback"
+  - "https://nexo-dev-c.northcentralus.cloudapp.azure.com/callback"
+  - "https://nexo-demo.northcentralus.cloudapp.azure.com/callback"

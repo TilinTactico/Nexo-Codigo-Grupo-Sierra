@@ -1,0 +1,22 @@
+---
+zbx_base_dir: "/opt/zabbix"
+zbx_hostname: "monitor.{{ nexo_domain }}"
+zbx_version: "7.0.33"
+zbx_server_image: "zabbix/zabbix-server-pgsql:alpine-{{ zbx_version }}"
+zbx_web_image: "zabbix/zabbix-web-nginx-pgsql:alpine-{{ zbx_version }}"
+zbx_pg_image: "postgres:16-alpine"
+zbx_db_name: "zabbix"
+zbx_db_user: "zabbix"
+zbx_web_port: 8081          # solo en 127.0.0.1; Nginx del host publica el 443
+zbx_timezone: "America/Mexico_City"
+zbx_admin_user: "Admin"
+zbx_cert_dir: "/etc/ssl/zabbix"
+# Límites de memoria (VM de 2 GB): ajustar si hace falta
+zbx_mem_db: "256m"
+zbx_mem_server: "384m"
+zbx_mem_web: "256m"
+
+# ── Autorregistro de agentes ──
+zbx_autoreg_actions:
+  - { name: "NEXO autoregistro Linux",   metadata: "linux",   group: "NEXO Linux",   template: "Linux by Zabbix agent" }
+  - { name: "NEXO autoregistro Windows", metadata: "windows", group: "NEXO Windows", template: "Windows by Zabbix agent" }

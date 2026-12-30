@@ -1,0 +1,10 @@
+# Gestionado por Ansible (roles/portal). No editar a mano.
+{
+{% if portal_acme_staging | bool %}
+	acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+{% endif %}
+}
+
+{{ portal_fqdn }} {
+	reverse_proxy portal:8000
+}
