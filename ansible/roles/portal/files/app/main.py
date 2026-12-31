@@ -137,19 +137,48 @@ def consulta_publica(codigo: str):
     return _lote_con_eventos(codigo)
 
 
+ESTILO = """
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#eef3ec;color:#1f2d1f}
+header{background:#1f5c33;color:#fff;padding:14px 24px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+header strong{font-size:1.1rem}
+header div{display:flex;gap:14px;align-items:center}
+main{max-width:760px;margin:40px auto;padding:0 16px}
+.panel{background:#fff;border-radius:14px;padding:32px;box-shadow:0 6px 24px rgba(31,92,51,.12)}
+h1{margin:0 0 8px;color:#1f5c33;font-size:1.7rem}
+.tarjetas{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:24px}
+.tarjeta{display:block;border:1px solid #cfdecb;border-radius:10px;padding:18px;text-decoration:none;color:inherit}
+.tarjeta:hover,.tarjeta:focus{border-color:#1f5c33;background:#f4f9f2}
+.tarjeta b{display:block;color:#1f5c33;margin-bottom:6px}
+.boton{background:#fff;color:#1f5c33;border-radius:8px;padding:8px 16px;font-weight:600;text-decoration:none}
+"""
+
+
+def _tarjeta(url: str, titulo: str, texto: str) -> str:
+    return f'<a class="tarjeta" href="{url}"><b>{titulo}</b>{texto}</a>'
+
+
 @app.get("/", response_class=HTMLResponse)
 def inicio(request: Request):
     user = request.session.get("user")
+    tarjetas = _tarjeta(
+        "/publico/lotes/DEMO-001", "Consulta pública", "Trazabilidad del lote DEMO-001"
+    )
     if user:
         nombre = html.escape(user.get("nombre") or user.get("usuario") or "usuario")
-        acceso = f'Sesión iniciada como <b>{nombre}</b> · <a href="/logout">Salir</a>'
+        acceso = f'<span>Sesión de <b>{nombre}</b></span><a class="boton" href="/logout">Salir</a>'
+        tarjetas += _tarjeta("/api/lotes", "Lotes registrados", "Listado completo de la API")
     else:
-        acceso = '<a href="/login">Iniciar sesión con SSO (Keycloak)</a>'
+        acceso = '<a class="boton" href="/login">Iniciar sesión con SSO (Keycloak)</a>'
+    tarjetas += _tarjeta("/docs", "Documentación", "Explorar y probar la API")
     return (
-        "<h1>Portal de trazabilidad — Grupo Sierra Verde</h1>"
-        f"<p>{acceso}</p>"
-        '<p>Consulta pública: <a href="/publico/lotes/DEMO-001">/publico/lotes/DEMO-001</a></p>'
-        '<p>API (requiere sesión): <code>/api/lotes</code> · documentación: <a href="/docs">/docs</a></p>'
+        '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>Trazabilidad — Grupo Sierra Verde</title><style>{ESTILO}</style></head><body>"
+        f"<header><strong>Grupo Sierra Verde</strong><div>{acceso}</div></header>"
+        '<main><section class="panel"><h1>Portal de trazabilidad</h1>'
+        "<p>Seguimiento de cada lote, desde la cosecha hasta el empaque.</p>"
+        f'<div class="tarjetas">{tarjetas}</div></section></main></body></html>'
     )
 
 

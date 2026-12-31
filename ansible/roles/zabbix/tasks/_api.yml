@@ -15,5 +15,5 @@
       id: 1
     return_content: true
   register: zbx_api_result
-  changed_when: zbx_method is search('create|update')
+  changed_when: zbx_method is search('create|update|delete')
   failed_when: zbx_api_result.json is defined and zbx_api_result.json.error is defined
