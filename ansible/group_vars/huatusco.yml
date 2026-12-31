@@ -12,3 +12,8 @@ wg_az_fqdn: "{{ az_fqdn | default('nexo-dev-c.northcentralus.cloudapp.azure.com'
 wg_peer_endpoint: "{{ wg_az_fqdn }}:51820"
 wg_enable_forwarding: true
 wg_lan_iface: eth1   # verificar con: ip -br a  (debe ser la que tiene 10.10.40.10)
+
+# El servidor Zabbix corre en Docker en este mismo nodo: sus consultas llegan
+# desde la red bridge, y el agente debe registrarse con la IP de la LAN
+zbxa_server_allowed: "{{ nexo_ips.huatusco }},172.16.0.0/12,127.0.0.1"
+zbxa_host_interface: "{{ nexo_ips.huatusco }}"

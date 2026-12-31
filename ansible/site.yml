@@ -45,7 +45,7 @@
       tags: [zabbix, monitoreo]
 
 - name: Agentes de monitoreo Zabbix (Linux)
-  hosts: xalapa:coatepec
+  hosts: xalapa:coatepec:huatusco
   become: true
   roles:
     - role: zabbix_agent

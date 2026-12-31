@@ -115,3 +115,20 @@
           optemplate:
             - templateid: "{{ zbx_template_ids[item.template] }}"
   loop: "{{ zbx_autoreg_actions | rejectattr('name', 'in', existing_action_names) | list }}"
+
+# ── Host de fábrica: apunta a un agente que no existe dentro del contenedor ──
+- name: Buscar el host de fábrica "Zabbix server"
+  ansible.builtin.include_tasks: _api.yml
+  vars:
+    zbx_method: host.get
+    zbx_params:
+      output: [hostid]
+      filter:
+        host: ["Zabbix server"]
+
+- name: Eliminar el host de fábrica
+  ansible.builtin.include_tasks: _api.yml
+  vars:
+    zbx_method: host.delete
+    zbx_params: ["{{ zbx_api_result.json.result[0].hostid }}"]
+  when: zbx_api_result.json.result | length > 0

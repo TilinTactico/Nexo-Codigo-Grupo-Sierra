@@ -4,3 +4,6 @@ zbxa_server: "{{ nexo_ips.huatusco }}"
 zbxa_hostname: "{{ inventory_hostname }}"
 # Metadato que dispara la acción de autorregistro (contiene "linux")
 zbxa_metadata: "linux nexo-{{ group_names | first }}"
+# Direcciones que pueden consultar al agente, y la IP con la que se registra
+zbxa_server_allowed: "{{ zbxa_server }}"
+zbxa_host_interface: ""

@@ -3,8 +3,11 @@ PidFile=/run/zabbix/zabbix_agentd.pid
 LogType=file
 LogFile=/var/log/zabbix-agent/zabbix_agentd.log
 LogFileSize=0
-Server={{ zbxa_server }}
+Server={{ zbxa_server_allowed }}
 ServerActive={{ zbxa_server }}
 Hostname={{ zbxa_hostname }}
 HostMetadata={{ zbxa_metadata }}
+{% if zbxa_host_interface %}
+HostInterface={{ zbxa_host_interface }}
+{% endif %}
 Include=/etc/zabbix/zabbix_agentd.conf.d/*.conf
