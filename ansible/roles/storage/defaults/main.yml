@@ -1,8 +1,6 @@
 ---
 storage_raid_device: "/dev/md0"
-storage_raid_disks:
-  - "/dev/sdb"
-  - "/dev/sdc"
+# Los 2 discos vacíos de 5G para RAID 1 se detectan dinámicamente en tasks/main.yml
 storage_mount_point: "/srv/nas"
 storage_common_group: "nexo"
 

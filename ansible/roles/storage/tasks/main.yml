@@ -13,16 +13,38 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
 
+- name: Comprobar si el arreglo RAID 1 ya existe
+  ansible.builtin.stat:
+    path: "{{ storage_raid_device }}"
+  register: storage_raid_stat
+
+- name: Detectar discos vacíos de 5G para el arreglo RAID 1
+  ansible.builtin.shell: |
+    for d in $(lsblk -dnpo NAME,TYPE,SIZE | awk '$2=="disk" && $3=="5G" {print $1}'); do
+      if [ "$(lsblk -n "$d" | wc -l)" -eq 1 ] && [ -z "$(lsblk -dnpo FSTYPE "$d" | tr -d '[:space:]')" ]; then
+        echo "$d"
+      fi
+    done
+  register: storage_detected_disks
+  changed_when: false
+  when: not storage_raid_stat.stat.exists
+
+- name: Validar que existen exactamente 2 discos vacíos para RAID 1
+  ansible.builtin.assert:
+    that:
+      - storage_detected_disks.stdout_lines | length == 2
+    fail_msg: "Se esperaban 2 discos vacíos de 5G para RAID 1; encontrados: {{ storage_detected_disks.stdout_lines }}"
+  when: not storage_raid_stat.stat.exists
+
 - name: Crear arreglo RAID 1 con mdadm
   ansible.builtin.command: >
     mdadm --create {{ storage_raid_device }}
     --level=1
-    --raid-devices={{ storage_raid_disks | length }}
-    {{ storage_raid_disks | join(' ') }}
+    --raid-devices={{ storage_detected_disks.stdout_lines | length }}
+    {{ storage_detected_disks.stdout_lines | join(' ') }}
     --metadata=1.2
     --run
-  args:
-    creates: "{{ storage_raid_device }}"
+  when: not storage_raid_stat.stat.exists
 
 - name: Consultar metadata actual del arreglo RAID 1
   ansible.builtin.command: mdadm --detail --scan
