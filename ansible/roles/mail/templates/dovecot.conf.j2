@@ -10,19 +10,29 @@ ssl = yes
 ssl_server_cert_file = {{ mail_tls_cert }}
 ssl_server_key_file = {{ mail_tls_key }}
 
-# Autenticación (usuarios virtuales en passwd-file con SHA512-CRYPT)
+# Autenticación centralizada contra OpenLDAP (Xalapa)
 auth_allow_cleartext = yes
 auth_mechanisms = plain login
 auth_username_format = %{user}
 
-passdb nexo_users {
-  driver = passwd-file
-  passwd_file_path = /etc/dovecot/users
+ldap_uris = ldap://{{ nexo_ips.xalapa }}:389
+ldap_auth_dn = {{ ldap_readonly_user }}
+ldap_auth_dn_password = {{ vault_ldap_readonly_password }}
+ldap_base = {{ ldap_base_dn }}
+
+passdb ldap_nexo {
+  driver = ldap
+  ldap_bind = yes
+  ldap_filter = (&(objectClass=inetOrgPerson)(mail=%{user})(employeeType=activo))
 }
 
-userdb nexo_users {
-  driver = passwd-file
-  passwd_file_path = /etc/dovecot/users
+userdb static_nexo {
+  driver = static
+  fields {
+    uid = {{ mail_vmail_user }}
+    gid = {{ mail_vmail_user }}
+    home = {{ mail_vhosts_dir }}/%{user | domain}/%{user | username}
+  }
 }
 
 # Almacenamiento Maildir

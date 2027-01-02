@@ -14,4 +14,9 @@ mail_allowed_networks:
   - "10.10.0.0/18"
   - "10.10.100.0/24"
   - "10.10.200.0/24"
-mail_users: "{{ nexo_usuarios | selectattr('buzon', 'equalto', true) | list }}"
+mail_users: >-
+  {{ nexo_usuarios
+     | selectattr('buzon', 'equalto', true)
+     | selectattr('estado', 'defined')
+     | selectattr('estado', 'equalto', 'activo')
+     | list }}

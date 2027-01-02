@@ -21,6 +21,8 @@ services:
     env_file: .env
     environment:
       DB_SERVER_HOST: zbx-db
+    dns:
+      - {{ nexo_ips.xalapa }}
     depends_on:
       zbx-db:
         condition: service_healthy
