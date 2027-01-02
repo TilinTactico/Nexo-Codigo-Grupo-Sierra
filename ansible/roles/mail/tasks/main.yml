@@ -16,6 +16,7 @@
       - dovecot-core
       - dovecot-imapd
       - dovecot-lmtpd
+      - dovecot-ldap
       - opendkim
       - opendkim-tools
       - openssl
@@ -156,58 +157,15 @@
     src: dovecot.conf.j2
     dest: /etc/dovecot/dovecot.conf
     owner: root
-    group: root
-    mode: "0644"
+    group: dovecot
+    mode: "0640"
+  no_log: true
   notify: Reiniciar Dovecot
 
-- name: Garantizar archivo /etc/dovecot/users con permisos restringidos
-  ansible.builtin.copy:
-    content: ""
-    dest: /etc/dovecot/users
-    force: false
-    owner: root
-    group: dovecot
-    mode: "0640"
-
-- name: Verificar usuarios ya registrados en /etc/dovecot/users
-  ansible.builtin.command:
-    argv:
-      - grep
-      - -qE
-      - "^{{ item.mail | regex_escape }}:"
-      - /etc/dovecot/users
-  loop: "{{ mail_users }}"
-  loop_control:
-    label: "{{ item.mail }}"
-  register: dovecot_users_check
-  changed_when: false
-  failed_when: false
-
-- name: Generar hash SHA512-CRYPT para usuarios faltantes en Dovecot
-  ansible.builtin.command:
-    cmd: "doveadm pw -s SHA512-CRYPT"
-    stdin: "{{ vault_user_passwords[item.item.uid] }}\n{{ vault_user_passwords[item.item.uid] }}\n"
-  loop: "{{ dovecot_users_check.results }}"
-  loop_control:
-    label: "{{ item.item.mail }}"
-  when: item.rc != 0
-  register: dovecot_hashes
-  changed_when: false
-  no_log: true
-
-- name: Registrar usuarios faltantes en /etc/dovecot/users
-  ansible.builtin.lineinfile:
+- name: Eliminar archivo plano obsoleto /etc/dovecot/users
+  ansible.builtin.file:
     path: /etc/dovecot/users
-    regexp: "^{{ item.item.item.mail | regex_escape }}:"
-    line: "{{ item.item.item.mail }}:{{ item.stdout_lines | last | trim }}:{{ mail_vmail_uid }}:{{ mail_vmail_gid }}::{{ mail_vhosts_dir }}/{{ nexo_domain }}/{{ item.item.item.uid }}::"
-    owner: root
-    group: dovecot
-    mode: "0640"
-  loop: "{{ dovecot_hashes.results }}"
-  loop_control:
-    label: "{{ item.item.item.mail }}"
-  when: not (item.skipped | default(false))
-  no_log: true
+    state: absent
 
 # ── Postfix ─────────────────────────────────────────────────────────────
 - name: Configurar /etc/mailname

@@ -135,6 +135,8 @@
     append: true
     shell: /usr/sbin/nologin
     create_home: false
+    password: "*"
+    password_lock: "{{ (item.estado | default('activo')) != 'activo' }}"
     state: present
   loop: "{{ nexo_usuarios }}"
   loop_control:
@@ -223,6 +225,32 @@
     label: "{{ item.item.uid }}"
   when: item.rc != 0
   no_log: true
+
+- name: Consultar flags actuales de usuarios en Samba
+  ansible.builtin.command: "pdbedit -L -v -u {{ item.uid }}"
+  loop: "{{ nexo_usuarios }}"
+  loop_control:
+    label: "{{ item.uid }}"
+  register: smb_flags_check
+  changed_when: false
+
+- name: Deshabilitar usuarios inactivos en Samba
+  ansible.builtin.command: "smbpasswd -d {{ item.item.uid }}"
+  loop: "{{ smb_flags_check.results }}"
+  loop_control:
+    label: "{{ item.item.uid }} (deshabilitar)"
+  when:
+    - (item.item.estado | default('activo')) != 'activo'
+    - (item.stdout | regex_search('Account Flags:\s*\[[^\]]*D[^\]]*\]')) is none
+
+- name: Habilitar usuarios activos en Samba
+  ansible.builtin.command: "smbpasswd -e {{ item.item.uid }}"
+  loop: "{{ smb_flags_check.results }}"
+  loop_control:
+    label: "{{ item.item.uid }} (habilitar)"
+  when:
+    - (item.item.estado | default('activo')) == 'activo'
+    - (item.stdout | regex_search('Account Flags:\s*\[[^\]]*D[^\]]*\]')) is not none
 
 - name: Habilitar e iniciar servicio Samba (smbd)
   ansible.builtin.service:
